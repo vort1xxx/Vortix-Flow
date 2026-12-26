@@ -154,6 +154,148 @@ class ScheduleTests(unittest.TestCase):
             api.assert_not_called()
         self.account.increase_item_priority_status.assert_not_called()
 
+    def test_paused_or_malformed_binding_blocks_all_automatic_schedulers(self):
+        for value in (False, None, 0, 1, "false", "true", {}, []):
+            for schedule_on in (False, True):
+                for guarded in (False, True):
+                    with self.subTest(value=value, schedule=schedule_on, guarded=guarded):
+                        cfg = self.dedicated(("item", 7, 1), enabled=schedule_on)
+                        cfg["boost_mappings"][0].update(enabled=value, guard_bump=guarded)
+                        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                                patch.object(worker, "holdboost_read") as api:
+                            self.assertTrue(worker.holdboost_claims_item("item"))
+                            self.assertTrue(worker.holdboost_binding_disabled("item"))
+                            self.assertFalse(worker.holdboost_claims_item("other"))
+                            self.assertIsNone(worker.holdboost_auto_group())
+                            self.assertEqual(worker.holdboost_bump_status("item"), worker.HOLDBOOST_RESULTS["hb_disabled"])
+                            self.tick()
+                            api.assert_not_called()
+        self.account.get_item.assert_not_called()
+        self.account.increase_item_priority_status.assert_not_called()
+
+    def test_paused_binding_filters_only_that_item_and_preserves_selection(self):
+        storage.save_config({"enabled": False, "groups": []})
+        cfg = self.dedicated(("item", 7, 1), ("second", 7, 1), ("third", 7, 1))
+        cfg["boost_mappings"][0]["enabled"] = False
+        cfg["boost_mappings"][1]["enabled"] = True
+        self.account.get_item.side_effect = lambda *, id: SimpleNamespace(
+            **{**vars(self.account.get_item.return_value), "id": id}
+        )
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                self.dedicated_api(1000, {"month1": 100}, {"month1": 12}):
+            self.assertEqual(set(worker.holdboost_selected(cfg)), {"item","second","third"})
+            self.assertEqual([row["id"] for row in worker.holdboost_auto_group()["items"]], ["second","third"])
+            self.tick()
+        self.assertEqual([call.args[0] for call in self.account.increase_item_priority_status.call_args_list], ["second","third"])
+        self.assertEqual(len(cfg["boost_mappings"]), 3)
+        self.assertTrue(cfg["boost_mappings"][0]["guard_bump"])
+
+    def test_duplicate_paused_binding_wins_even_with_enabled_copy(self):
+        cfg = self.dedicated(("item", 7, 1), ("item", 7, 1))
+        cfg["boost_mappings"][1].update(enabled=False, guard_bump=False)
+        with patch.object(worker, "holdboost_configuration", return_value=cfg):
+            self.assertIsNone(worker.holdboost_auto_group())
+            self.assertTrue(worker.holdboost_claims_item("item"))
+            self.tick()
+        self.account.increase_item_priority_status.assert_not_called()
+
+    def test_pause_between_quote_and_paid_request_blocks_ordinary_group(self):
+        cfg = self.dedicated(("item", 7, 1), enabled=False)
+        normal_statuses = self.account.get_item_priority_statuses.return_value
+        def pause_at_quote(*args, **kwargs):
+            cfg["boost_mappings"][0]["enabled"] = False
+            return normal_statuses
+        self.account.get_item_priority_statuses.side_effect = pause_at_quote
+        with patch.object(worker, "holdboost_configuration", return_value=cfg):
+            self.tick()
+        self.account.increase_item_priority_status.assert_not_called()
+        info = storage.get_state()["items"]["item"]
+        self.assertEqual(info["result"], "hb_disabled")
+        self.assertFalse(info.get("uncertain", False))
+
+    def test_pause_during_holdboost_availability_check_blocks_payment(self):
+        cfg = self.dedicated(("item",7,1))
+        def pause_at_final_check(*args):
+            cfg["boost_mappings"][0]["enabled"] = False
+            return None, None, ("month1", 7, 84)
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                patch.object(worker, "holdboost_lot_check", side_effect=pause_at_final_check):
+            self.tick()
+        self.account.increase_item_priority_status.assert_not_called()
+        self.assertEqual(storage.get_state()["items"]["item"]["result"], "hb_disabled")
+
+    def test_pause_during_durable_payment_marker_rechecks_and_releases_budget(self):
+        storage.save_config({"enabled": False, "groups": []})
+        cfg = self.dedicated(("item",7,1), ("second",7,1))
+        self.account.get_item.side_effect = lambda *, id: SimpleNamespace(
+            **{**vars(self.account.get_item.return_value), "id":id}
+        )
+        real_record = worker.record
+        def pause_at_marker(item_id, **values):
+            real_record(item_id, **values)
+            if item_id == "item" and values.get("result") == "attempting":
+                cfg["boost_mappings"][0]["enabled"] = False
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                patch.object(worker, "record", side_effect=pause_at_marker), \
+                self.dedicated_api(84, {"month1":7}, {"month1":12}):
+            # A changed dedicated group snapshot is conservatively rejected;
+            # use the fresh group snapshot for its remaining active member.
+            planned = {"month1": 0}
+            group = worker.holdboost_auto_group()
+            worker.process_item(self.account, group, group["items"][0], ts("18:00"), planned=planned)
+            self.assertEqual(planned, {"month1": 0})
+            group = worker.holdboost_auto_group()
+            worker.process_item(self.account, group, group["items"][0], ts("18:00"), planned=planned)
+        self.account.increase_item_priority_status.assert_called_once_with("second", "premium")
+        states = storage.get_state()["items"]
+        self.assertEqual(states["item"]["result"], "hb_disabled")
+        self.assertFalse(states["item"]["uncertain"])
+        self.assertNotIn("attempt_id", states["item"])
+        self.assertNotIn("attempted_at", states["item"])
+        self.assertEqual(states["second"]["result"], "raised")
+
+    def test_pause_during_new_marker_does_not_clear_different_uncertain_attempt(self):
+        cfg = self.dedicated(("item",7,1))
+        real_record = worker.record
+        def change_marker(item_id, **values):
+            real_record(item_id, **values)
+            if item_id == "item" and values.get("result") == "attempting":
+                cfg["boost_mappings"][0]["enabled"] = False
+                real_record("item", uncertain=True, result="uncertain", attempt_id="other-attempt")
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                patch.object(worker, "record", side_effect=change_marker), \
+                self.dedicated_api(84, {"month1":7}, {"month1":12}):
+            self.tick()
+        self.account.increase_item_priority_status.assert_not_called()
+        info = storage.get_state()["items"]["item"]
+        self.assertTrue(info["uncertain"])
+        self.assertEqual(info["attempt_id"], "other-attempt")
+        self.assertEqual(info["result"], "uncertain")
+
+    def test_pause_during_ordinary_group_attempt_marker_does_not_send_payment(self):
+        cfg = self.dedicated(("item",7,1), enabled=False)
+        real_record = worker.record
+        def pause_at_marker(item_id, **values):
+            real_record(item_id, **values)
+            if values.get("result") == "attempting":
+                cfg["boost_mappings"][0]["enabled"] = False
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), \
+                patch.object(worker, "record", side_effect=pause_at_marker):
+            self.tick()
+        self.account.increase_item_priority_status.assert_not_called()
+        self.assertFalse(storage.get_state()["items"]["item"]["uncertain"])
+        self.assertEqual(storage.get_state()["items"]["item"]["result"], "hb_disabled")
+
+    def test_manual_group_raise_and_uncertain_charge_visibility_unchanged(self):
+        cfg = self.dedicated(("item",7,1))
+        cfg["boost_mappings"][0]["enabled"] = False
+        with patch.object(worker, "holdboost_configuration", return_value=cfg):
+            totals = worker.raise_group(self.account, self.group["id"], ts("18:00"))
+            self.assertEqual(totals["raised"], 1)
+            worker.record("item", uncertain=True, result="uncertain")
+            self.assertEqual(worker.holdboost_bump_status("item"), worker.HOLDBOOST_RESULTS["uncertain"])
+        self.account.increase_item_priority_status.assert_called_once()
+
     def test_disabled_module_cannot_charge_for_a_dedicated_lot(self):
         cfg = self.dedicated(("item", 7, 1))
         with patch.object(worker, "holdboost_configuration", return_value=cfg), \

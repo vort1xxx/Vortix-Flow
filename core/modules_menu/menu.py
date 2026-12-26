@@ -51,7 +51,7 @@ async def show_catalog(message, page=0):
         rows.append(nav)
     rows.append([button('🔌 Управление модулями', calls.ModulesPagination(page=0).pack()),
                  button('🏠 Главное меню', calls.MenuNavigation(to='default').pack())])
-    await message.answer(f'🧩 <b>Модули</b>\n\nУстановлено: {len(modules)}. Страница {page + 1}/{pages}.\nВыберите модуль, чтобы открыть его настройки.',
+    await message.answer(f'🧩 <b>Модули</b>\n\nУстановлено: {len(modules)}. Страница {page + 1}/{pages}.',
                          parse_mode='HTML', reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
@@ -96,10 +96,10 @@ async def open_module(callback: types.CallbackQuery, state):
     if module is None:
         return await show_catalog(callback.message)
     if not module.enabled:
-        return await show_fallback(callback.message, module, 'Модуль выключен. Включите его на странице управления.')
+        return await show_fallback(callback.message, module, 'Модуль выключен.')
     command = settings_command(module)
     if command is None:
-        return await show_fallback(callback.message, module, 'У этого модуля нет отдельного меню настроек. Откройте страницу управления.')
+        return await show_fallback(callback.message, module, 'У модуля нет отдельного меню.')
     # A callback's message was sent by the bot. Supply the real clicking user
     # so the target module's own authorization check remains effective.
     event = callback.message.model_copy(update={
@@ -115,4 +115,4 @@ async def open_module(callback: types.CallbackQuery, state):
         await show_fallback(callback.message, module, 'Команда настроек не обработана модулем.')
     except Exception:
         logger.exception('Ошибка открытия настроек модуля %s', module._dir_name)
-        await show_fallback(callback.message, module, 'Не удалось открыть настройки. Подробности — в журнале бота.')
+        await show_fallback(callback.message, module, 'Не удалось открыть настройки. См. журнал.')

@@ -64,9 +64,9 @@ def reviews_text(reviews: list[Review], page=0):
     reviews_frmtd = reviews_frmtd.strip()
     if not reviews_frmtd:
         if total:
-            reviews_frmtd = "Нету отзывов по заданным фильтрам. Попробуйте обновить страницу"
+            reviews_frmtd = "Нет отзывов по фильтру."
         else:
-            reviews_frmtd = "У вас нету отзывов"
+            reviews_frmtd = "Нет отзывов."
 
     txt = textwrap.dedent(f"""
         <b>🌟 Отзывы</b> ({total})

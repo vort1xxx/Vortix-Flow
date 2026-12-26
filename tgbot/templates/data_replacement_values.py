@@ -11,7 +11,7 @@ def data_replacement_values_text(index=0):
     values = sett.get("data_replacement")[index].get("data", [])
     txt = textwrap.dedent(f"""
         <b>💽 Данные замены</b>
-        Всего <b>{len(values)}</b> строк данных:
+        Всего: <b>{len(values)}</b>
     """)
     return txt
 

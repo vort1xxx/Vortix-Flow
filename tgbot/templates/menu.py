@@ -9,7 +9,6 @@ from .. import callback_datas as calls
 def menu_text():
     txt = textwrap.dedent(f"""
         <b>🏠 Playerok Universal</b> v{VERSION}
-        Ваш бот-помощник для Playerok
     """)
     return txt
 

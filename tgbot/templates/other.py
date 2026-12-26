@@ -15,7 +15,7 @@ def other_text():
         <b>🔧 Прочее</b>
 
         <b>👀 Чтение чата:</b> {read_chat}
-        <blockquote><b>(?)</b> Будет помечать чат как прочитанный перед тем, как отправить сообщение.</blockquote>
+        <blockquote>Помечать прочитанным перед ответом.</blockquote>
 
     """)
     return txt

@@ -65,7 +65,7 @@ def item_text(item: MyItem):
     date = dt.strftime("%d.%m %H:%M:%S")
     
     txt = textwrap.dedent(f"""
-        <b>📄🛍️ Страница товара</b>
+        <b>🛍️ Товар</b>
         \n<b>📂 Категория:</b> {game} ({cat})\n<b>💰 Цена:</b> {price}
         \n<b>🏷️ Название:</b> {name} <a href="{image}">(Изображение)</a>\n<b>📃 Описание:</b> <blockquote>{desc}</blockquote>
         \n<b>👀 Статус:</b> {status_str}\n<b>🚀 Приоритет:</b> {priority}
@@ -113,7 +113,7 @@ def item_kb(item: MyItem, last_page=0):
 
 def item_float_text(placeholder):
     txt = textwrap.dedent(f"""
-        <b>📄🛍️ Страница товара</b>
+        <b>🛍️ Товар</b>
         \n{placeholder}
     """)
     return txt

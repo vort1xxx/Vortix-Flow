@@ -12,7 +12,7 @@ def bump_included_text():
     included_bump_items = sett.get("auto_bump_items").get("included")
     txt = textwrap.dedent(f"""
         <b>⬆️➕ Включенные</b>
-        Всего <b>{len(included_bump_items)}</b> включенных товаров:
+        Всего: <b>{len(included_bump_items)}</b>
     """)
     return txt
 

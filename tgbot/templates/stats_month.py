@@ -10,9 +10,7 @@ def stats_month_text():
     stats = get_stats()
     
     txt = textwrap.dedent(f"""
-        <b>📊 Статистика</b>
-
-        <b>🗓 За последние 30 дней:</b>
+        <b>📊 Статистика · 🗓 30 дней</b>
                           
         ・ ➕ Активных: {stats['month']['active']}
         ・ ➖ Завершённых: {stats['month']['completed']}
@@ -22,7 +20,7 @@ def stats_month_text():
         <b>💸 Заработано:</b> {stats['month']['profit']} руб.
         <b>🔥 Лучший товар:</b> {stats['month']['best']}
         
-        <i>Подсчитывается только во время использования бота</i>
+        <i>Только за время работы бота</i>
     """)
     return txt
 

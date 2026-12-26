@@ -65,7 +65,7 @@ def deals_text(deals: list[ItemDeal], page=0):
 
     deals_frmtd = deals_frmtd.strip()
     if not deals_frmtd:
-        deals_frmtd = "Нету сделок по заданным фильтрам. Попробуйте обновить страницу"
+        deals_frmtd = "Нет сделок по фильтру."
 
     txt = textwrap.dedent(f"""
         <b>📋 Сделки</b>

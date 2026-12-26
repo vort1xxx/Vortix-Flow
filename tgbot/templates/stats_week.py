@@ -10,9 +10,7 @@ def stats_week_text():
     stats = get_stats()
     
     txt = textwrap.dedent(f"""
-        <b>📊 Статистика</b>
-
-        <b>📅 За последние 7 дней:</b>
+        <b>📊 Статистика · 📅 7 дней</b>
                           
         ・ ➕ Активных: {stats['week']['active']}
         ・ ➖ Завершённых: {stats['week']['completed']}
@@ -22,7 +20,7 @@ def stats_week_text():
         <b>💸 Заработано:</b> {stats['week']['profit']} руб.
         <b>🔥 Лучший товар:</b> {stats['week']['best']}
         
-        <i>Подсчитывается только во время использования бота</i>
+        <i>Только за время работы бота</i>
     """)
     return txt
 

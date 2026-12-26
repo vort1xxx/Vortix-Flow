@@ -11,7 +11,7 @@ def modules_text():
     modules = get_modules()
     txt = textwrap.dedent(f"""
         <b>🔌 Модули</b>
-        Всего <b>{len(modules)}</b> подключенных модулей:
+        Всего: <b>{len(modules)}</b>
     """)
     return txt
 

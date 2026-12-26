@@ -39,7 +39,7 @@ def _get_chat_info(chat: Chat):
             elif msg.deal.status == ItemDealStatuses.CONFIRMED:
                 msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Покупатель подтвердил выполнение*</i></a>'
             elif msg.deal.status == ItemDealStatuses.CONFIRMED_AUTOMATICALLY:
-                msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Выполнение подтверждение автоматически*</i></a>'
+                msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Выполнение подтверждено автоматически*</i></a>'
             elif msg.deal.status == ItemDealStatuses.ROLLED_BACK:
                 msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Оформлен возврат*</i></a>'
             elif msg.deal.status == ItemDealStatuses.HAS_PROBLEM:
@@ -89,7 +89,7 @@ def chats_text(chats: list[Chat], page=0):
 
     chats_frmtd = chats_frmtd.strip()
     if not chats_frmtd:
-        chats_frmtd = "Не найдено чатов. Попробуйте обновить страницу"
+        chats_frmtd = "Нет чатов."
 
     txt = textwrap.dedent(f"""
         <b>💬 Чаты</b>

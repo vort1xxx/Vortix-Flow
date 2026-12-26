@@ -10,7 +10,7 @@ from .. import callback_datas as calls
 def withdrawal_cards_text(bank_cards: list[UserBankCard]):
     txt = textwrap.dedent(f"""
         <b>💳 Банковские карты</b>
-        Всего <b>{len(bank_cards)}</b> карт:
+        Карт: <b>{len(bank_cards)}</b>
     """)
     return txt
 
@@ -48,7 +48,7 @@ def withdrawal_cards_kb(bank_cards: list[UserBankCard], page=0):
 
     rows.append([
         InlineKeyboardButton(text="· 💳 Карты RU ·", callback_data="null_answer"),
-        InlineKeyboardButton(text="📱 СБП банки", callback_data=calls.SbpBanksPagination(page=0).pack()),
+        InlineKeyboardButton(text="📱 Банки СБП", callback_data=calls.SbpBanksPagination(page=0).pack()),
         InlineKeyboardButton(text="💲 USDT (TRC20)", callback_data="enter_usdt_address")
     ])
     rows.append([

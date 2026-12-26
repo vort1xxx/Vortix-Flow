@@ -12,7 +12,7 @@ def data_replacements_text():
     data_replacement = sett.get("data_replacement")
     txt = textwrap.dedent(f"""
         <b>🔄 Замена данных</b>
-        Всего <b>{len(data_replacement)}</b> замен данных:
+        Всего: <b>{len(data_replacement)}</b>
     """)
     return txt
 

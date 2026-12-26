@@ -35,17 +35,17 @@ def bump_positions_text():
         """).lstrip("\n")
     else:
         body = textwrap.dedent(f"""
-            <blockquote>Проверок ещё не было. Включите авто-поднятие, выберите способ <b>По позиции</b> и подождите первую проверку.</blockquote>
+            <blockquote>Нет проверок. Включите режим <b>По позиции</b>.</blockquote>
         """)
 
     txt = textwrap.dedent(f"""
         <b>⬆️📊 Позиции товаров</b>
-        <blockquote><b>(?)</b> Значения <code>sequence</code> из API Playerok для обычного поднятия <b>По позиции</b>. Они могут отличаться от мест в каталоге.</blockquote>
+        <blockquote>Позиции API (<code>sequence</code>) могут отличаться от каталога.</blockquote>
 
-        <b>📊 Позиция поднятия сейчас:</b> {position}
+        <b>📊 Порог позиции:</b> {position}
         <b>📦 Отслеживается:</b> {len(positions)}
     """) + body + textwrap.dedent(f"""
-        ⏮️ Последняя проверка была <b>{last_check}</b>
+        ⏮️ Последняя проверка: <b>{last_check}</b>
     """)
     return txt
 

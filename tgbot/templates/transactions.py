@@ -76,7 +76,7 @@ def transactions_text(transactions: list[Transaction], page=0):
 
     transactions_frmtd = transactions_frmtd.strip()
     if not transactions_frmtd:
-        transactions_frmtd = "Нету транзакций по заданным фильтрам. Попробуйте обновить страницу"
+        transactions_frmtd = "Нет транзакций по фильтру."
 
     txt = textwrap.dedent(f"""
         <b>💳 Транзакции</b>

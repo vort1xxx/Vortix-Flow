@@ -12,7 +12,7 @@ def restore_excluded_text():
     excluded_restore_items = sett.get("auto_restore_items").get("excluded")
     txt = textwrap.dedent(f"""
         <b>♻️➖ Исключенные</b>
-        Всего <b>{len(excluded_restore_items)}</b> исключенных товаров:
+        Всего: <b>{len(excluded_restore_items)}</b>
     """)
     return txt
 

@@ -15,7 +15,7 @@ def auth_text():
         <b>🔒 Авторизация</b>
 
         <b>Playerok:</b> {auth_mode}
-        API-ключ можно установить или заменить только в SSH-терминале.
+        API-ключ: только через SSH.
         <code>sudo pluniversal api-key</code>
     """)
 

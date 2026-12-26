@@ -12,7 +12,7 @@ def fast_replies_text():
     fast_replies = sett.get("fast_replies")
     txt = textwrap.dedent(f"""
         <b>⚡ Быстрые ответы</b>
-        Всего <b>{len(fast_replies)}</b> шаблонов:
+        Всего: <b>{len(fast_replies)}</b>
     """)
     return txt
 

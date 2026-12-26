@@ -10,9 +10,7 @@ def stats_all_text():
     stats = get_stats()
     
     txt = textwrap.dedent(f"""
-        <b>📊 Статистика</b>
-                          
-        <b>📈 За всё время:</b>
+        <b>📊 Статистика · 📈 Всё время</b>
         
         ・ ➕ Активных: {stats['all']['active']}
         ・ ➖ Завершённых: {stats['all']['completed']}
@@ -22,7 +20,7 @@ def stats_all_text():
         <b>💸 Заработано:</b> {stats['all']['profit']} руб.
         <b>🔥 Лучший товар:</b> {stats['all']['best']}
         
-        <i>Подсчитывается только во время использования бота</i>
+        <i>Только за время работы бота</i>
     """)
     return txt
 

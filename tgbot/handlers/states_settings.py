@@ -32,9 +32,6 @@ from .. import callback_datas as calls
 from ..helpful import throw_float_message
 
 from utils import (
-    is_cookies_valid,
-    is_token_valid,
-    is_user_agent_valid,
     is_proxy_valid,
     is_proxy_working,
     is_url_valid,
@@ -48,66 +45,19 @@ logger = getLogger("universal.telegram")
 router = Router()
 
 
+# Retain handlers for old FSM states after a running installation is upgraded.
 @router.message(states.SettingsStates.waiting_for_cookies, F.text)
-async def handler_waiting_for_cookies(message: types.Message, state: FSMContext):
-    try:
-        await state.set_state(None)
-        
-        str_cookies = message.text
-        cookies = {
-            c.split("=")[0].strip(): c.split("=")[1].strip() for c
-            in str_cookies.split(";") if c.strip() and "=" in c
-        }
-        
-        if not is_cookies_valid(str_cookies) or not is_token_valid(cookies["token"]):
-            raise Exception("❌ Неверные Cookie-данные. Убедитесь, что они указаны в формате Header String")
-
-        config = sett.get("config")
-        config["playerok"]["api"]["cookies"] = str_cookies
-        sett.set("config", config)
-
-        await throw_float_message(
-            state=state,
-            message=message,
-            text=templ.auth_float_text(f"🍪 <b>Cookie-данные</b> были успешно изменены на: <blockquote>{str_cookies}</blockquote>"),
-            reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
-        )
-    except Exception as e:
-        await throw_float_message(
-            state=state,
-            message=message,
-            text=templ.auth_float_text(e), 
-            reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
-        )
-
-
 @router.message(states.SettingsStates.waiting_for_user_agent, F.text)
-async def handler_waiting_for_user_agent(message: types.Message, state: FSMContext):
+async def handler_retired_login(message: types.Message, state: FSMContext):
+    await state.set_state(None)
     try:
-        await state.set_state(None)
-        
-        user_agent = message.text
-        
-        if not is_user_agent_valid(user_agent):
-            raise Exception("❌ Неверный формат User Agent. Пример: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36")
-
-        config = sett.get("config")
-        config["playerok"]["api"]["user_agent"] = user_agent
-        sett.set("config", config)
-
-        await throw_float_message(
-            state=state,
-            message=message,
-            text=templ.auth_float_text(f"✅ <b>User Agent</b> был успешно изменён на <b>{user_agent}</b>"),
-            reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
-        )
-    except Exception as e:
-        await throw_float_message(
-            state=state,
-            message=message,
-            text=templ.auth_float_text(e), 
-            reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
-        )
+        await message.delete()
+    except Exception:
+        pass
+    await message.answer(
+        "Авторизация перенесена в SSH-терминал: sudo pluniversal api-key. "
+        "Не отправляйте секреты в Telegram. Если отправили API-ключ, отзовите его в Playerok."
+    )
 
 
 @router.message(states.SettingsStates.waiting_for_pl_proxy, F.text)
@@ -122,7 +72,7 @@ async def handler_waiting_for_pl_proxy(message: types.Message, state: FSMContext
         if not is_proxy_valid(proxy):
             raise Exception("❌ Неверный формат прокси. Правильный формат: user:pass@ip:port или ip:port")
         if not await asyncio.to_thread(is_proxy_working, proxy):
-            raise Exception("❌ Указанный вами прокси не работает. Нет подключения к playerok.com")
+            raise Exception("❌ Указанный вами прокси не работает. Нет подключения к Playerok")
 
         config = sett.get("config")
         config["playerok"]["api"]["proxy"] = proxy
@@ -621,7 +571,7 @@ async def handler_waiting_for_config_file(message: types.Message, state: FSMCont
                 state=state,
                 message=message,
                 text=templ.configs_float_text(
-                    "📥 Файл принят. Что делать с <b>Cookie-данными, токеном Telegram бота и ключ-паролем</b>?"
+                    "📥 Файл принят. Что делать с <b>Cookie-данными, токеном Telegram бота и ключ-паролем (API-ключ Playerok всегда сохраняется локально)</b>?"
                     "\n\n<blockquote><b>(?)</b> Список авторизованных пользователей останется вашим в любом случае, "
                     "чтобы вы не потеряли доступ к боту.</blockquote>"
                 ),

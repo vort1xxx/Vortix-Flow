@@ -109,6 +109,94 @@ class ExportTests(unittest.TestCase):
         self.assertEqual([call.args[1] for call in write.call_args_list], [{"main": True}, {"main_message": True}])
         self.assertEqual(len(skipped), 2)
 
+    def group_config(self, name="Поднятия 1"):
+        return {
+            "enabled": True,
+            "groups": [{"id": "123456abcdef", "name": name, "enabled": True,
+                        "check_interval_seconds": 600, "position": 20,
+                        "window_start": "19:00", "window_end": "22:00",
+                        "weekday_windows": {"3": None, "4": "12:00 - 14:00"},
+                        "items": [{"id": "lot-123", "name": "Discord 7 бустов"}]}]
+        }
+
+    def test_complete_export_contains_groups_and_history(self):
+        raw = json.dumps(self.group_config(), ensure_ascii=False)
+        history = '{"items":{"lot-123":{"uncertain":true,"next_at":1000}}}'
+        self.write(configs.GROUPS_CONFIG.path, raw)
+        self.write("bot_data/autobump_groups/state.json", history)
+        with zipfile.ZipFile(configs.export_complete(42)) as archive:
+            self.assertEqual(archive.namelist().count(configs.GROUPS_CONFIG.path), 1)
+            self.assertEqual(json.loads(archive.read(configs.GROUPS_CONFIG.path)), self.group_config())
+            self.assertEqual(archive.read("bot_data/autobump_groups/state.json").decode(), history)
+        self.assertIn("autobump_groups", configs.peek_import(configs.export_complete(42)))
+
+    def test_legacy_full_export_adds_canonical_without_migrating_source(self):
+        self.write(configs.GROUPS_LEGACY, json.dumps(self.group_config()))
+        with zipfile.ZipFile(configs.export_complete(42)) as archive:
+            self.assertEqual(json.loads(archive.read(configs.GROUPS_CONFIG.path)), self.group_config())
+            self.assertIn(configs.GROUPS_LEGACY, archive.namelist())
+        self.assertFalse((self.root / configs.GROUPS_CONFIG.path).exists())
+
+    def test_config_data_export_and_backup_contains_groups(self):
+        self.write(configs.GROUPS_LEGACY, json.dumps(self.group_config()))
+        self.assertIn(configs.GROUPS_CONFIG, configs._all_files(False))
+        with patch.object(configs, "_all_files", return_value=[configs.GROUPS_CONFIG]), \
+             patch.object(configs, "BACKUPS_DIR", str(self.root / "backups")):
+            for with_data in (False, True):
+                with zipfile.ZipFile(configs.export_all(42, with_data)) as archive:
+                    self.assertEqual(json.loads(archive.read(configs.GROUPS_CONFIG.path)), self.group_config())
+            with zipfile.ZipFile(configs.make_backup()) as archive:
+                self.assertEqual(json.loads(archive.read(configs.GROUPS_CONFIG.path)), self.group_config())
+
+    def test_import_canonical_has_priority_and_disables_master(self):
+        previous = self.group_config("Старое")
+        self.write(configs.GROUPS_CONFIG.path, json.dumps(previous))
+        path = self.root / "import.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr(configs.GROUPS_LEGACY, json.dumps(self.group_config("Legacy")))
+            archive.writestr(configs.GROUPS_CONFIG.path, json.dumps(self.group_config("Новое")))
+            archive.writestr("modules/other/module_settings/config.json", '{"other":true}')
+        self.assertEqual(configs.peek_import(str(path)), ["autobump_groups"])
+        with patch.object(configs, "make_backup", return_value="backup.zip") as backup:
+            applied, skipped, _ = configs.import_file(str(path))
+        self.assertEqual(applied, ["autobump_groups.json"])
+        self.assertEqual(len(skipped), 2)
+        backup.assert_called_once()
+        expected = self.group_config("Новое")
+        expected["enabled"] = False
+        self.assertEqual(json.loads((self.root/configs.GROUPS_CONFIG.path).read_text()), expected)
+
+    def test_legacy_import_and_standalone_file_use_canonical(self):
+        path = self.root / "legacy.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("backup/" + configs.GROUPS_LEGACY, json.dumps(self.group_config()))
+        with patch.object(configs, "make_backup", return_value="backup.zip"):
+            applied, _, _ = configs.import_file(str(path))
+        self.assertEqual(applied, ["autobump_groups.json"])
+        standalone = self.write("import/autobump_groups.json", json.dumps(self.group_config("Новая")))
+        self.assertEqual(configs.peek_import(str(standalone)), ["autobump_groups"])
+        with patch.object(configs, "make_backup", return_value="backup.zip"):
+            applied, _, _ = configs.import_file(str(standalone))
+        self.assertEqual(applied, ["autobump_groups.json"])
+        self.assertEqual(json.loads((self.root/configs.GROUPS_CONFIG.path).read_text())["groups"][0]["name"], "Новая")
+
+    def test_invalid_or_unbacked_group_import_preserves_existing(self):
+        previous=self.write(configs.GROUPS_CONFIG.path, json.dumps(self.group_config()))
+        original=previous.read_bytes()
+        bad=self.write("import/autobump_groups.json", '{"enabled":"false","groups":[]}')
+        with patch.object(configs, "make_backup") as backup:
+            applied, skipped, _ = configs.import_file(str(bad))
+            backup.assert_not_called()
+        self.assertEqual(applied, [])
+        self.assertEqual(len(skipped), 1)
+        self.assertEqual(previous.read_bytes(), original)
+        good=self.write("import/autobump_groups.json", json.dumps(self.group_config("Новая")))
+        with patch.object(configs, "make_backup", return_value=None):
+            applied, skipped, _ = configs.import_file(str(good))
+        self.assertEqual(applied, [])
+        self.assertEqual(len(skipped), 1)
+        self.assertEqual(previous.read_bytes(), original)
+
     def test_legacy_config_export_stays_separate(self):
         file = SettingsFile("config", "bot_settings/config.json", True, {})
         with patch.object(configs, "_all_files", return_value=[file]), \

@@ -106,7 +106,7 @@ def source_for(root, name):
     marker = read(path / "module_update_source.json", {})
     repo = marker.get("repository")
     if (isinstance(repo, str) and SAFE_REPO.fullmatch(repo)
-            and repo.casefold() not in ("vort1xxx/plun", "vort1xxx/boost-prices")
+            and repo.casefold() not in ("vort1xxx/plun", "vort1xxx/vortix-flow", "vort1xxx/boost-prices")
             and repo not in SOURCES.values()):
         return repo
     return None

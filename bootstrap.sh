@@ -2,7 +2,7 @@
 # Install from GitHub on a server without a local copy of the project.
 set -euo pipefail
 
-BOOTSTRAP_REPO="https://github.com/vort1xxx/plun.git"
+BOOTSTRAP_REPO="https://github.com/vort1xxx/Vortix-Flow.git"
 BOOTSTRAP_BRANCH="main"
 BOOTSTRAP_DIR="/opt/playerokuniversal"
 BOOTSTRAP_TMP=""

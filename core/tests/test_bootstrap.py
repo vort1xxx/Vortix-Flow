@@ -92,6 +92,7 @@ bootstrap_main --dir "$8" --no-setup
         self.assertEqual(lines[0], "install --no-start --no-auto-update")
         self.assertIn("controller update-setup", lines[1])
         self.assertIn("--no-enable", lines[1])
+        self.assertIn("https://github.com/vort1xxx/Vortix-Flow.git", lines[1])
         self.assertEqual(lines[2], "controller update")
         self.assertEqual(lines[3], "service enable --now playerokuniversal-update.timer")
         self.assertIn("sudo pluniversal setup", result.stdout)

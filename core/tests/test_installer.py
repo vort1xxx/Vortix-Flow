@@ -114,7 +114,9 @@ class InstallerTests(unittest.TestCase):
             '    path.parent.mkdir(exist_ok=True)\n'
             '    path.write_text(json.dumps(value))\n',
             encoding='utf-8')
-        for saved in (None, dict(repo='git@github.com:owner/custom.git', branch='production', key='/root/key')):
+        for saved in (None,
+                      dict(repo='https://github.com/vort1xxx/plun.git', branch='main', key=None),
+                      dict(repo='git@github.com:owner/custom.git', branch='production', key='/root/key')):
             with self.subTest(saved=saved):
                 if saved:
                     state = self.folder / '.deploy'
@@ -124,7 +126,7 @@ class InstallerTests(unittest.TestCase):
                                       'systemctl() { printf "stub:%s\\n" "$*"; }; configure_updates',
                               PROJECT / 'install.sh', self.folder, Path(sys.executable))
                 actual = json.loads((self.folder / '.deploy/config.json').read_text())
-                self.assertEqual(actual, saved or dict(repo='https://github.com/vort1xxx/plun.git', branch='main', key=None))
+                self.assertEqual(actual, saved or dict(repo='https://github.com/vort1xxx/Vortix-Flow.git', branch='main', key=None))
                 self.assertIn('stub:daemon-reload', result.stdout)
                 self.assertIn('stub:enable --now playerokuniversal-update.timer', result.stdout)
                 from deploy import write_units

@@ -5,7 +5,7 @@
 Сначала загрузите актуальный bootstrap.sh и остальные исходники в GitHub.
 Затем в SSH-терминале нового сервера выполните одну команду:
 
-sudo apt-get update && sudo apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/vort1xxx/plun/main/bootstrap.sh | sudo bash
+sudo apt-get update && sudo apt-get install -y curl && curl -fsSL https://raw.githubusercontent.com/vort1xxx/Vortix-Flow/main/bootstrap.sh | sudo bash
 
 Установщик скачает исходники в /opt/playerokuniversal, установит Python 3.12
 и зависимости, создаст сервис, включит автообновление каждые 5 минут и запустит
@@ -23,8 +23,11 @@ sudo apt-get update && sudo apt-get install -y curl && curl -fsSL https://raw.gi
 При ошибке зависимостей загруженные исходники остаются в папке установки:
 можно продолжить через sudo bash /opt/playerokuniversal/install.sh,
 затем sudo pluniversal setup. install.sh автоматически создаёт и включает таймер
-автообновления. На новой установке используется vort1xxx/plun, ветка main;
+автообновления. На новой установке используется vort1xxx/Vortix-Flow, ветка main;
 при повторной установке сохраняется источник из .deploy/config.json.
+Старая Git-ссылка vort1xxx/plun продолжает работать через перенаправление GitHub.
+При необходимости можно явно выбрать новый адрес командой update-setup ниже;
+она не меняет каталог установки, настройки или данные бота.
 Чтобы пропустить настройку таймера, укажите install.sh --no-auto-update.
 
 Публичный репозиторий
@@ -43,7 +46,7 @@ sudo apt-get update && sudo apt-get install -y curl && curl -fsSL https://raw.gi
 
 3. В GitHub откройте Code -> HTTPS и скопируйте адрес. Подставьте его:
 
-   sudo pluniversal update-setup --repo https://github.com/vort1xxx/plun.git --branch main
+   sudo pluniversal update-setup --repo https://github.com/vort1xxx/Vortix-Flow.git --branch main
    sudo pluniversal update
 
    Для чтения публичного репозитория ключи и токены не нужны.

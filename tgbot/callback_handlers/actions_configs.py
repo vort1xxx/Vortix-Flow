@@ -77,6 +77,9 @@ async def apply_import(state: FSMContext, message: Message, user_id: int, keep_s
         elif applied:
             report += "\n\n⚠️ <b>Бэкап прошлых конфигов создать не удалось</b> — подробности в логах"
 
+        if "autobump_groups.json" in applied:
+            report += "\n\n⬆️ Группы, товары и расписание восстановлены. Общий переключатель групп выключен — включите его вручную после проверки."
+
         if applied:
             report += "\n\n❗ Чтобы изменения применились полностью, <b>перезагрузите бота</b> — /restart"
 

@@ -31,7 +31,7 @@ SETTINGS_INPUT_GROUPS = frozenset({
     "BumpItemsStates", "CustomCommandsStates", "AutoDeliveriesStates",
     "DataReplacementStates", "SystemStates", "Setup", "HoldBoostSetup",
 })
-INPUT_MENU_COMMANDS = frozenset({"/start", "/restart", "/holdboost", "/twofa"})
+INPUT_MENU_COMMANDS = frozenset({"/start", "/restart", "/holdboost", "/twofa", "/keyboard"})
 HOLDBOOST_SHORTCUT = "🚀 HoldBoost"
 BUMP_GROUPS_SHORTCUT = "⬆️ Группы поднятия"
 MENU_SHORTCUTS = frozenset({HOLDBOOST_SHORTCUT, BUMP_GROUPS_SHORTCUT})
@@ -246,13 +246,14 @@ class MenuNavigation(BaseMiddleware, BaseRequestMiddleware):
         return result
 
 
-async def show_shortcut_keyboard(message):
+async def show_shortcut_keyboard(message, text="✅ Авторизация успешна."):
     if message.chat.type != "private":
         return
-    # Telegram requires a separate SendMessage for a reply keyboard: the
-    # editable dashboard still has its own inline keyboard.
+    # Send the persistent reply keyboard only on successful authorization
+    # (or explicit /keyboard recovery), not every /start. The dashboard has
+    # its own inline keyboard, so Telegram cannot attach both to one message.
     sent = await message.answer(
-        "Быстрые разделы",
+        text,
         reply_markup=ReplyKeyboardMarkup(
             keyboard=[[KeyboardButton(text=HOLDBOOST_SHORTCUT), KeyboardButton(text=BUMP_GROUPS_SHORTCUT)]],
             resize_keyboard=True,

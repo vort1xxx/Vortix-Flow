@@ -141,8 +141,7 @@ async def show_weekdays(message, gid, note=""):
     group = find_group(get_config(), gid)
     if group is None:
         return await show_main(message, "Группа уже удалена.")
-    text = [f"📅 <b>{escape(group['name'])}: время по дням</b> (Калининград)",
-            "Нажмите день, чтобы задать время, выключить его или вернуть общее время."]
+    text = [f"📅 <b>{escape(group['name'])}: время по дням</b> (Калининград)"]
     rows = []
     for day, name in zip(WEEKDAY_KEYS, WEEKDAYS):
         window = window_for_day(group, day)
@@ -181,8 +180,7 @@ async def weekday_prompt(callback: types.CallbackQuery, state: FSMContext):
     await state.set_state(Setup.edit)
     name = WEEKDAYS[int(day)]
     return await callback.message.answer(
-        f"{name}: отправьте время, например 19:00 - 22:00, по Калининграду. "
-        "Через полночь можно указать 22:00 - 02:00: окно начнётся в выбранный день.",
+        f"{name}: 19:00 - 22:00 (Калининград). Ночью: 22:00 - 02:00 (начало в выбранный день).",
         reply_markup=kb([
             b("⏸ Выключить день", f"dayset:{gid}:{day}:off"),
             b("↩️ Общее время", f"dayset:{gid}:{day}:default"),
@@ -242,7 +240,7 @@ async def settings_menu(callback: types.CallbackQuery, state: FSMContext):
     await state.clear()
     text = "⚙️ <b>Настройки групп поднятия</b>\n\n" + escape(runtime_status(get_playerok_bot()))
     if builtin_enabled():
-        text += "\nЧтобы запустить группы, отключите обычное автоподнятие в главном меню бота."
+        text += "\nДля групп отключите обычное автоподнятие."
     await callback.message.answer(text, parse_mode="HTML", reply_markup=kb([
         b("💾 Сохранить", "save"), b("📤 Выгрузить конфиг", "export"),
         b("📥 Загрузить конфиг", "import"), b("🧾 Скачать журнал", "logs"),
@@ -369,7 +367,7 @@ async def create_name(message: types.Message, state: FSMContext):
         config["groups"].append(dict(id=gid, name=name, enabled=False, window_start="18:00", window_end="20:00", check_interval_seconds=30, position=5, items=[]))
         save_config(config)
     await state.clear()
-    await show_group(message, gid, "Группа создана на паузе. Настройте время, частоту проверок, порог позиции и товары, затем включите её.")
+    await show_group(message, gid, "Группа создана на паузе.")
 
 
 @router.callback_query(F.data.startswith("bg:gt:"))
@@ -391,9 +389,9 @@ async def edit_prompt(callback: types.CallbackQuery, state: FSMContext):
     if not await auth_callback(callback):
         return
     _, _, gid, field = callback.data.split(":")
-    prompts = {"window": "Введите общее время для дней без отдельного расписания: 18:00 - 20:00 по Калининграду. Через полночь: 22:00 - 02:00. Весь день: 00:00 - 24:00.",
-               "check_interval_seconds": "Введите интервал между проверками внутри окна: 30 сек, 5 мин, 1 ч. Число без единицы — минуты.",
-               "position": "Введите порог позиции от 1 до 100000. Например 5: при позиции 6 товар поднимается, при позиции 5 или меньше — нет.",
+    prompts = {"window": "Время (Калининград): 18:00 - 20:00. Ночь: 22:00 - 02:00. Весь день: 00:00 - 24:00.",
+               "check_interval_seconds": "Интервал: 30 сек, 5 мин, 1 ч. Без единицы — минуты.",
+               "position": "Порог 1–100000. Поднимаем, если позиция больше порога.",
                "name": "Введите новое название группы (до 80 символов)."}
     if field not in prompts or find_group(get_config(), gid) is None:
         return
@@ -473,7 +471,7 @@ async def links_prompt(callback: types.CallbackQuery, state: FSMContext):
     await state.clear()
     await state.update_data(gid=gid)
     await state.set_state(Setup.links)
-    await show_prompt(callback.message, "Пришлите ссылки на ваши товары Playerok: одну ссылку на строку, до 20 за сообщение. Товар из другой группы будет перенесён сюда.", "group:" + gid)
+    await show_prompt(callback.message, "Ссылки на товары: по одной на строку, до 20. Товар перенесётся из другой группы.", "group:" + gid)
 
 
 @router.message(Setup.links, F.text)
@@ -596,10 +594,10 @@ async def items(callback: types.CallbackQuery):
         # Leave this page's progress message in place while it is refreshed.
         return
     if _position_running:
-        return await show_items(callback.message, gid, page, "Другая проверка уже идёт. Позиции можно обновить чуть позже.")
+        return await show_items(callback.message, gid, page, "Проверка уже идёт.")
     if current and now - current[0] < _POSITION_CLICK_COOLDOWN:
         note = ("Позиции только что проверены." if any(v is not None for v in current[1].values()) else
-                "Места не подтверждены. Повтори проверку через 15 секунд.")
+                "Места не подтверждены. Повторите через 15 сек.")
         return await show_items(callback.message, gid, page, note)
     _position_running.add(key)
     try:
@@ -681,7 +679,7 @@ async def reset_prompt(callback: types.CallbackQuery):
     if not await auth_callback(callback):
         return
     _, _, gid, token = callback.data.split(":")
-    await callback.message.answer("Проверьте историю списаний Playerok. Если прошлый запрос завершился неопределённо, повтор может ещё раз списать баланс. Возобновить плановые поднятия этого товара?", reply_markup=kb([b("Возобновить после проверки", f"resetok:{gid}:{token}"), b("↩️ Отмена", "group:" + gid)]))
+    await callback.message.answer("Проверьте списание Playerok: повтор может списать деньги снова. Возобновить поднятие?", reply_markup=kb([b("Возобновить после проверки", f"resetok:{gid}:{token}"), b("↩️ Отмена", "group:" + gid)]))
 
 
 @router.callback_query(F.data.startswith("bg:resetok:"))
@@ -699,7 +697,7 @@ async def reset(callback: types.CallbackQuery):
             info = state["items"].setdefault(row["id"], {})
             info.update(uncertain=False, schedule="", result="scheduled")
             save_state(state)
-    await show_group(callback.message, gid, "Блокировка снята. Товар снова участвует в плановых проверках группы.")
+    await show_group(callback.message, gid, "Блокировка снята.")
 
 
 @router.callback_query(F.data.startswith("bg:delete:"))
@@ -728,7 +726,7 @@ async def save(callback: types.CallbackQuery):
         return
     with LOCK:
         save_config(get_config())
-    await show_main(callback.message, "Конфигурация сохранена. Изменения также сохраняются автоматически.")
+    await show_main(callback.message, "Конфигурация сохранена.")
 
 
 @router.callback_query(F.data == "bg:export")
@@ -745,7 +743,7 @@ async def import_prompt(callback: types.CallbackQuery, state: FSMContext):
         return
     await state.clear()
     await state.set_state(Setup.import_config)
-    await show_prompt(callback.message, "Пришлите bumpgroups.json (до 1 МБ). Группы будут заменены; работа после импорта будет на паузе.")
+    await show_prompt(callback.message, "bumpgroups.json, до 1 МБ. Группы заменятся; поднятия на паузе.")
 
 
 @router.message(Setup.import_config, F.document)

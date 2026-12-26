@@ -53,7 +53,7 @@ def builtin_enabled():
 def runtime_status(plbot, now=None):
     config = get_config()
     if not config['enabled']:
-        return "Поднятие по группам выключено в настройках."
+        return "Поднятие по группам выключено."
     if not ACTIVE.is_set():
         return "Ожидание запуска планировщика групп."
     if builtin_enabled():
@@ -63,7 +63,7 @@ def runtime_status(plbot, now=None):
     if not _thread or not _thread.is_alive():
         return "Планировщик не запущен. Перезапустите бот."
     if not config['groups']:
-        return "Групп нет. Создайте группу и привяжите товары ссылками."
+        return "Групп нет."
     groups = [g for g in config['groups'] if g['enabled'] and g['items']]
     if not groups:
         return "Нет включённых групп с привязанными товарами."
@@ -71,8 +71,8 @@ def runtime_status(plbot, now=None):
     if not any(active_window(timestamp, g) for g in groups):
         if not any(next_check(timestamp, g) is not None for g in groups):
             return "В расписании всех включённых групп выключены все дни."
-        return "Ожидание заданного времени проверки по Калининграду."
-    return "Планировщик работает. Результаты проверок — в разделе «Товары и статус»."
+        return "Ожидание расписания (Калининград)."
+    return "Планировщик работает."
 
 
 def group_current(gid, item_id, manual=False):

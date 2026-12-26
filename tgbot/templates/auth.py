@@ -9,27 +9,20 @@ from .. import callback_datas as calls
 def auth_text():
     config = sett.get("config")
     
-    cookies = config["playerok"]["api"]["cookies"][:30] + ("*" * 10) or "❌ Не задано"
-    user_agent = config["playerok"]["api"]["user_agent"] or "❌ Не задано"
-    
-    txt = textwrap.dedent(f"""
+    api = config["playerok"]["api"]
+    auth_mode = "✅ API-ключ" if api.get("api_key") else ("❌ Требуется API-ключ" if api.get("api_key_required") else ("⚠️ Устаревшие Cookie" if api.get("cookies") else "❌ Не задано"))
+    return textwrap.dedent(f"""
         <b>🔒 Авторизация</b>
 
-        <b>🍪 Cookie-данные:</b> {cookies}
-        <b>🎩 User Agent:</b> {user_agent}
+        <b>Playerok:</b> {auth_mode}
+        API-ключ можно установить или заменить только в SSH-терминале.
+        <code>sudo pluniversal api-key</code>
     """)
-    return txt
 
 
 def auth_kb():
-    config = sett.get("config")
-    
-    cookies = config["playerok"]["api"]["cookies"][:30] + ("*" * 10) or "❌ Не задано"
-    user_agent = config["playerok"]["api"]["user_agent"] or "❌ Не задано"
-    
     rows = [
-        [InlineKeyboardButton(text=f"🍪 Cookie-данные: {cookies}", callback_data="enter_cookies")],
-        [InlineKeyboardButton(text=f"🎩 User Agent: {user_agent}", callback_data="enter_user_agent")],
+        [InlineKeyboardButton(text="🔑 Как подключить API-ключ", callback_data="enter_api_key")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data=calls.MenuNavigation(to="default").pack())]
     ]
     kb = InlineKeyboardMarkup(inline_keyboard=rows)

@@ -487,11 +487,22 @@ class PlayerokBot:
                 if it.priority != PriorityTypes.DEFAULT and self.is_bump_item_matched(it)
             ]
 
+            from core.autobump_groups.worker import holdboost_binding_disabled, holdboost_configuration, holdboost_disabled_items
+            paused = holdboost_disabled_items(holdboost_configuration())
+            if paused:
+                with self.bump_lock:
+                    for item_id in paused:
+                        self.item_positions.pop(item_id, None)
+                up_items = [it for it in up_items if str(it.id) not in paused]
             total = len(up_items)
             cnt = 0
             checked_ids = []
 
             for item in up_items:
+                if holdboost_binding_disabled(item.id):
+                    with self.bump_lock:
+                        self.item_positions.pop(item.id, None)
+                    continue
                 checked_ids.append(item.id)
 
                 try:
@@ -531,6 +542,9 @@ class PlayerokBot:
 
                 if self.bump_item(my_item, reason=f"sequence до поднятия: {sequence}"):
                     cnt += 1
+                    with self.bump_lock:
+                        self.item_positions.pop(my_item.id, None)
+                elif holdboost_binding_disabled(my_item.id):
                     with self.bump_lock:
                         self.item_positions.pop(my_item.id, None)
 

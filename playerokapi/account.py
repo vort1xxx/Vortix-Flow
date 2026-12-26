@@ -15,6 +15,7 @@ import traceback
 
 import tls_requests
 import curl_cffi
+import certifi
 
 from . import types
 from .exceptions import *
@@ -25,6 +26,8 @@ from .misc import (
     QUERIES
 )
 
+
+from .official import OfficialTransport, clean_api_key
 
 logger = getLogger("playerokapi")
 
@@ -75,10 +78,20 @@ class Account:
         user_agent: str = "", 
         proxy: str = None, 
         requests_timeout: int = 15,
+        api_key: str | None = None,
         **kwargs
     ):
-        if not any((token, cookies)):
-            raise TypeError("Должен быть указать один из обязательных аргументов: token или cookies")
+        key = clean_api_key(api_key)
+        if not any((key, token, cookies)):
+            raise TypeError("Укажите API-ключ Playerok или параметры старой сессии")
+        if getattr(self, "_official", None):
+            self._official.close()
+        self.api_key = key
+        self._official = None
+        # Even if both old and new credentials are stored, the key is the
+        # only credential used after activation. Never fall back to cookies.
+        if key:
+            token, ddg5, cookies = None, "", {}
 
         self.token = token
         """Токен сессии аккаунта."""
@@ -91,11 +104,11 @@ class Account:
         
         if isinstance(cookies, str):
             self.cookies = {
-                c.split("=")[0].strip(): c.split("=")[1].strip() for c
+                c.split("=", 1)[0].strip(): c.split("=", 1)[1].strip() for c
                 in cookies.split(";") if c.strip() and "=" in c
             }
 
-        if not self.cookies:
+        if not self.cookies and not key:
             self.cookies = {
                 "token": self.token,
                 "__ddg5_": self.ddg5
@@ -150,15 +163,22 @@ class Account:
         self._is_initiated = False
         """Инициализирован ли аккаунт. """
 
-        self._cert_path = os.path.join(os.path.dirname(__file__), "cacert.pem")
-        self._tmp_cert_path = os.path.join(tempfile.gettempdir(), "cacert.pem")
-        shutil.copyfile(self._cert_path, self._tmp_cert_path)
+        if key:
+            # Official HTTPS and WebSocket both use the normal verified CA
+            # bundle from the existing certifi dependency.
+            self._cert_path = self._tmp_cert_path = certifi.where()
+        else:
+            self._cert_path = os.path.join(os.path.dirname(__file__), "cacert.pem")
+            self._tmp_cert_path = os.path.join(tempfile.gettempdir(), "cacert.pem")
+            shutil.copyfile(self._cert_path, self._tmp_cert_path)
 
         self.__tls_requests = None
         self.__curl_session = None
         self.__request_lock = RLock()
 
         self._refresh_clients()
+        if key:
+            self._official = OfficialTransport(key, self.__proxy_string, requests_timeout)
 
     def _refresh_clients(self):
         if self.__tls_requests:
@@ -166,7 +186,7 @@ class Account:
         if self.__curl_session:
             self.__curl_session.close()
 
-        self.__tls_requests = tls_requests.Client(
+        self.__tls_requests = None if self.api_key else tls_requests.Client(
             proxy=self.__proxy_string
         )
         self.__curl_session = curl_cffi.Session(
@@ -206,7 +226,11 @@ class Account:
         :return: Ответа запроса requests.
         :rtype: `requests.Response`
         """
-        try: 
+        if self.api_key:
+            with self.__request_lock:
+                return self._official.request(method, url, headers, payload, files)
+
+        try:
             x_gql_op = payload.get("operationName", "viewer")
         except: 
             x_gql_op = "viewer"
@@ -331,7 +355,7 @@ class Account:
         r = self.request("post", f"{self.base_url}/graphql", headers, payload).json()
         data: dict = r["data"]["viewer"]
         if data is None:
-            raise UnauthorizedError()
+            raise UnauthorizedError(api_key=bool(self.api_key))
         
         self.id = data.get("id")
         self.username = data.get("username")
@@ -1376,7 +1400,7 @@ class Account:
         
         for i, att in enumerate(add_attachments or [], start=1):
             filename, file_obj, content_type = self._resolve_image_file(att)
-            map[str(i)] = [f"variables.attachments.{i-1}"]
+            map[str(i)] = [f"variables.addedAttachments.{i-1}"]
             files[str(i)] = (filename, file_obj, content_type)
         
         payload = {

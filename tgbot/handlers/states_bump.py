@@ -27,7 +27,7 @@ async def handler_waiting_for_bump_items_interval(message: types.Message, state:
         await state.set_state(None)
 
         if not message.text.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(message.text) <= 0:
             raise Exception("❌ Слишком низкое значение")
         if int(message.text) > MAX_INTERVAL:
@@ -42,7 +42,7 @@ async def handler_waiting_for_bump_items_interval(message: types.Message, state:
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Интервал поднятия товаров</b> был успешно изменён на <b>{interval}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Интервал поднятия товаров</b>: <b>{interval}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -60,7 +60,7 @@ async def handler_waiting_for_bump_items_position(message: types.Message, state:
         await state.set_state(None)
 
         if not message.text.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(message.text) <= 0:
             raise Exception("❌ Слишком низкое значение")
         if int(message.text) > MAX_POSITION:
@@ -75,7 +75,7 @@ async def handler_waiting_for_bump_items_position(message: types.Message, state:
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Позиция поднятия товаров</b> была успешно изменена на <b>{position}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Позиция поднятия товаров</b>: <b>{position}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -93,7 +93,7 @@ async def handler_waiting_for_bump_items_cooldown(message: types.Message, state:
         await state.set_state(None)
 
         if not message.text.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(message.text) <= 0:
             raise Exception("❌ Слишком низкое значение")
         if int(message.text) > MAX_INTERVAL:
@@ -108,7 +108,7 @@ async def handler_waiting_for_bump_items_cooldown(message: types.Message, state:
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Кулдаун поднятия товара</b> был успешно изменён на <b>{cooldown}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Кулдаун поднятия товара</b>: <b>{cooldown}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -126,7 +126,7 @@ async def handler_waiting_for_bump_items_night_interval(message: types.Message, 
         await state.set_state(None)
 
         if not message.text.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(message.text) <= 0:
             raise Exception("❌ Слишком низкое значение")
         if int(message.text) > MAX_INTERVAL:
@@ -141,7 +141,7 @@ async def handler_waiting_for_bump_items_night_interval(message: types.Message, 
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Ночной интервал поднятия товаров</b> был успешно изменён на <b>{interval}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Ночной интервал поднятия товаров</b>: <b>{interval}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -159,7 +159,7 @@ async def handler_waiting_for_bump_items_night_position(message: types.Message, 
         await state.set_state(None)
 
         if not message.text.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(message.text) <= 0:
             raise Exception("❌ Слишком низкое значение")
         if int(message.text) > MAX_POSITION:
@@ -174,7 +174,7 @@ async def handler_waiting_for_bump_items_night_position(message: types.Message, 
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Ночная позиция поднятия товаров</b> была успешно изменена на <b>{position}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Ночная позиция поднятия товаров</b>: <b>{position}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -193,7 +193,7 @@ async def handler_waiting_for_bump_items_night_time_from(message: types.Message,
 
         time_from = parse_day_time(message.text)
         if not time_from:
-            raise Exception("❌ Неверный формат времени. Укажите его в формате <code>ЧЧ:ММ</code>, например, <code>23:00</code>")
+            raise Exception("❌ Формат времени: <code>ЧЧ:ММ</code>, например <code>23:00</code>")
 
         config = sett.get("config")
         if time_from == config["playerok"]["auto_bump_items"]["night"]["time_to"]:
@@ -204,7 +204,7 @@ async def handler_waiting_for_bump_items_night_time_from(message: types.Message,
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Начало ночи</b> было успешно изменено на <b>{time_from}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Начало ночи</b>: <b>{time_from}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -223,7 +223,7 @@ async def handler_waiting_for_bump_items_night_time_to(message: types.Message, s
 
         time_to = parse_day_time(message.text)
         if not time_to:
-            raise Exception("❌ Неверный формат времени. Укажите его в формате <code>ЧЧ:ММ</code>, например, <code>08:00</code>")
+            raise Exception("❌ Формат времени: <code>ЧЧ:ММ</code>, например <code>08:00</code>")
 
         config = sett.get("config")
         if time_to == config["playerok"]["auto_bump_items"]["night"]["time_from"]:
@@ -234,7 +234,7 @@ async def handler_waiting_for_bump_items_night_time_to(message: types.Message, s
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.bump_float_text(f"✅ <b>Конец ночи</b> был успешно изменён на <b>{time_to}</b>"),
+            text=templ.bump_float_text(f"✅ <b>Конец ночи</b>: <b>{time_to}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
     except Exception as e:
@@ -259,8 +259,8 @@ async def handler_waiting_for_new_included_bump_items(message: types.Message, st
         items, dupes = split_new_items(items, auto_bump_items["included"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно включён в поднятие",
-            "✅ Успешно включено <b>{count}</b> товаров в поднятие"
+            "✅ Товар <b>{name}</b> включён в поднятие",
+            "✅ Включено <b>{count}</b> товаров в поднятие"
         )
 
         auto_bump_items["included"].extend({"items": [item]} for item in items)
@@ -294,8 +294,8 @@ async def handler_waiting_for_new_excluded_bump_items(message: types.Message, st
         items, dupes = split_new_items(items, auto_bump_items["excluded"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно исключён из поднятия",
-            "✅ Успешно исключено <b>{count}</b> товаров из поднятия"
+            "✅ Товар <b>{name}</b> исключён из поднятия",
+            "✅ Исключено <b>{count}</b> товаров из поднятия"
         )
 
         auto_bump_items["excluded"].extend({"items": [item]} for item in items)

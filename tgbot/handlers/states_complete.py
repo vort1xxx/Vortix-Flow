@@ -31,8 +31,8 @@ async def handler_waiting_for_new_included_complete_deal_items(message: types.Me
         items, dupes = split_new_items(items, auto_complete_deals["included"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно включён в авто-подтверждение",
-            "✅ Успешно включено <b>{count}</b> товаров в авто-подтверждение"
+            "✅ Товар <b>{name}</b> включён в авто-подтверждение",
+            "✅ Включено <b>{count}</b> товаров в авто-подтверждение"
         )
 
         auto_complete_deals["included"].extend({"items": [item]} for item in items)
@@ -66,8 +66,8 @@ async def handler_waiting_for_new_excluded_complete_deal_items(message: types.Me
         items, dupes = split_new_items(items, auto_complete_deals["excluded"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно исключён из авто-подтверждения",
-            "✅ Успешно исключено <b>{count}</b> товаров из авто-подтверждения"
+            "✅ Товар <b>{name}</b> исключён из авто-подтверждения",
+            "✅ Исключено <b>{count}</b> товаров из авто-подтверждения"
         )
 
         auto_complete_deals["excluded"].extend({"items": [item]} for item in items)

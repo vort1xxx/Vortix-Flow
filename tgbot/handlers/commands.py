@@ -57,7 +57,7 @@ async def open_holdboost(message, state):
             if await target.propagate_event(update_type="message", event=event, state=state,
                                             bot=message.bot) is not UNHANDLED:
                 return
-    await message.answer("Модуль HoldBoost не подключён. Проверьте раздел «Модули» в главном меню.")
+    await message.answer("HoldBoost не подключён. Откройте «Модули».")
 
 
 @router.message(F.chat.type == "private", F.text.in_(MENU_SHORTCUTS))
@@ -88,7 +88,7 @@ async def handler_restart(message: types.Message, state: FSMContext):
     await throw_float_message(
         state=state,
         message=message,
-        text="🔄️ <b>Перезагружаю бота</b>, подождите...",
+        text="🔄️ <b>Перезагрузка…</b>",
         reply_markup=templ.destroy_kb()
     )
     

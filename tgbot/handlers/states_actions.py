@@ -125,7 +125,7 @@ async def handler_waiting_for_chat_answer_message(message: types.Message, state:
                 message=message,
                 text=templ.chat_float_text(
                     chat,
-                    f"✅ Сообщение <b>успешно отправлено</b>: <blockquote>{sent_msg}</blockquote>"
+                    f"✅ Сообщение отправлено: <blockquote>{sent_msg}</blockquote>"
                 ),
                 reply_markup=templ.back_kb(calls.ChatPage(id=chat.id).pack())
             )
@@ -149,7 +149,7 @@ async def handler_waiting_for_fast_problem_description(message: types.Message, s
 
         problem_desc = message.text
         if len(problem_desc) < 6:
-            raise Exception("❌ Слишком короткое описание проблемы. Минимум 6 символов")
+            raise Exception("❌ Описание: минимум 6 символов")
         
         await state.update_data(problem_desc=problem_desc)
         await throw_float_message(
@@ -185,7 +185,7 @@ async def handler_waiting_for_problem_description(message: types.Message, state:
 
         problem_desc = message.text
         if len(problem_desc) < 6:
-            raise Exception("❌ Слишком короткое описание проблемы. Минимум 6 символов")
+            raise Exception("❌ Описание: минимум 6 символов")
         
         await state.update_data(problem_desc=problem_desc)
         await throw_float_message(
@@ -250,7 +250,7 @@ async def handler_waiting_for_trans_min_value(message: types.Message, state: FSM
         callback = data.get("callback")
         
         if not message.text.isdigit() or not (1 <= int(message.text) <= 999999):
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         await callback_change_transactions_filter(
@@ -274,7 +274,7 @@ async def handler_waiting_for_trans_max_value(message: types.Message, state: FSM
         callback = data.get("callback")
         
         if not message.text.isdigit() or not (1 <= int(message.text) <= 999999):
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         await callback_change_transactions_filter(
@@ -298,7 +298,7 @@ async def handler_waiting_for_trans_from_date(message: types.Message, state: FSM
         callback = data.get("callback")
         
         if not parse_date(message.text):
-            raise Exception("❌ Неверный формат даты. Пример: 01.05.2026")
+            raise Exception("❌ Формат даты: 01.05.2026")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         try:
@@ -325,7 +325,7 @@ async def handler_waiting_for_trans_to_date(message: types.Message, state: FSMCo
         callback = data.get("callback")
         
         if not parse_date(message.text):
-            raise Exception("❌ Неверный формат даты. Пример: 01.05.2026")
+            raise Exception("❌ Формат даты: 01.05.2026")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         try:
@@ -383,7 +383,7 @@ async def handler_waiting_for_reviews_min_item_price(message: types.Message, sta
         callback = data.get("callback")
         
         if not message.text.isdigit() or not (1 <= int(message.text) <= 999999):
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         await callback_change_reviews_filter(
@@ -407,7 +407,7 @@ async def handler_waiting_for_reviews_max_item_price(message: types.Message, sta
         callback = data.get("callback")
         
         if not message.text.isdigit() or not (1 <= int(message.text) <= 999999):
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         
         await message.bot.delete_message(message.chat.id, message.message_id)
         await callback_change_reviews_filter(

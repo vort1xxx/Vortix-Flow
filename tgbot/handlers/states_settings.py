@@ -55,8 +55,8 @@ async def handler_retired_login(message: types.Message, state: FSMContext):
     except Exception:
         pass
     await message.answer(
-        "Авторизация перенесена в SSH-терминал: sudo pluniversal api-key. "
-        "Не отправляйте секреты в Telegram. Если отправили API-ключ, отзовите его в Playerok."
+        "SSH: sudo pluniversal api-key. "
+        "Не отправляйте секреты в Telegram. Отзовите отправленный ключ в Playerok."
     )
 
 
@@ -70,9 +70,9 @@ async def handler_waiting_for_pl_proxy(message: types.Message, state: FSMContext
         if len(proxy) <= 3:
             raise Exception("❌ Слишком короткое значение")
         if not is_proxy_valid(proxy):
-            raise Exception("❌ Неверный формат прокси. Правильный формат: user:pass@ip:port или ip:port")
+            raise Exception("❌ Формат прокси: user:pass@ip:port или ip:port")
         if not await asyncio.to_thread(is_proxy_working, proxy):
-            raise Exception("❌ Указанный вами прокси не работает. Нет подключения к Playerok")
+            raise Exception("❌ Прокси не подключается к Playerok")
 
         config = sett.get("config")
         config["playerok"]["api"]["proxy"] = proxy
@@ -81,7 +81,7 @@ async def handler_waiting_for_pl_proxy(message: types.Message, state: FSMContext
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.auth_float_text(f"✅ <b>Прокси для Playerok</b> был успешно изменён на <b>{proxy}</b>"),
+            text=templ.auth_float_text(f"✅ <b>Прокси для Playerok</b>: <b>{proxy}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="conn").pack())
         )
     except Exception as e:
@@ -103,9 +103,9 @@ async def handler_waiting_for_tg_proxy(message: types.Message, state: FSMContext
         if len(proxy) <= 3:
             raise Exception("❌ Слишком короткое значение")
         if not is_proxy_valid(proxy):
-            raise Exception("❌ Неверный формат прокси. Правильный формат: user:pass@ip:port или ip:port")
+            raise Exception("❌ Формат прокси: user:pass@ip:port или ip:port")
         if not await asyncio.to_thread(is_proxy_working, proxy, "https://api.telegram.org/"):
-            raise Exception("❌ Указанный вами прокси не работает. Нет подключения к api.telegram.org")
+            raise Exception("❌ Прокси не подключается к api.telegram.org")
 
         config = sett.get("config")
         config["telegram"]["api"]["proxy"] = proxy
@@ -114,7 +114,7 @@ async def handler_waiting_for_tg_proxy(message: types.Message, state: FSMContext
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.auth_float_text(f"✅ <b>Прокси для Telegram</b> был успешно изменён на <b>{proxy}</b>"),
+            text=templ.auth_float_text(f"✅ <b>Прокси для Telegram</b>: <b>{proxy}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="conn").pack())
         )
     except Exception as e:
@@ -134,9 +134,9 @@ async def handler_waiting_for_tg_custom_api_url(message: types.Message, state: F
         cust_api_url = normalize_custom_api_url(message.text.strip())
 
         if not is_url_valid(cust_api_url):
-            raise Exception("❌ Неверный формат URL. Пример: https://tg-proxy.ваш-поддомен.workers.dev")
+            raise Exception("❌ Формат URL: https://tg-proxy.ваш-поддомен.workers.dev")
         if not await asyncio.to_thread(is_custom_api_url_working, cust_api_url):
-            raise Exception("❌ По указанному URL Telegram API не отвечает. Убедитесь, что прокси развёрнут и работает")
+            raise Exception("❌ Telegram API не отвечает: проверьте прокси")
 
         config = sett.get("config")
         config["telegram"]["api"]["custom_api_url"] = cust_api_url
@@ -146,8 +146,8 @@ async def handler_waiting_for_tg_custom_api_url(message: types.Message, state: F
             state=state,
             message=message,
             text=templ.conn_float_text(
-                f"✅ <b>Кастомный URL Telegram API</b> был успешно изменён на <b>{cust_api_url}</b>"
-                f"\n\n❗ Изменения применятся после перезагрузки бота"
+                f"✅ <b>Кастомный URL Telegram API</b>: <b>{cust_api_url}</b>"
+                f"\n\n❗ Требуется перезапуск бота"
             ),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="conn").pack())
         )
@@ -168,7 +168,7 @@ async def handler_waiting_for_requests_timeout(message: types.Message, state: FS
         timeout = message.text
         
         if not timeout.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")       
+            raise Exception("❌ Введите число")
         if int(timeout) < 0:
             raise Exception("❌ Слишком низкое значение")
 
@@ -179,7 +179,7 @@ async def handler_waiting_for_requests_timeout(message: types.Message, state: FS
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.conn_float_text(f"✅ <b>Таймаут запросов</b> был успешно изменён на <b>{timeout}</b> сек."),
+            text=templ.conn_float_text(f"✅ <b>Таймаут запросов</b>: <b>{timeout}</b> сек."),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="conn").pack())
         )
     except Exception as e:
@@ -199,7 +199,7 @@ async def handler_waiting_for_listener_requests_delay(message: types.Message, st
         delay = message.text
         
         if not delay.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(delay) < 0:
             raise Exception("❌ Слишком низкое значение")
 
@@ -210,7 +210,7 @@ async def handler_waiting_for_listener_requests_delay(message: types.Message, st
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.conn_float_text(f"✅ <b>Периодичность запросов</b> была успешна изменена на <b>{delay}</b>"),
+            text=templ.conn_float_text(f"✅ <b>Периодичность запросов</b>: <b>{delay}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="conn").pack())
         )
     except Exception as e:
@@ -244,7 +244,7 @@ async def handler_waiting_for_notifications_chat_id(message: types.Message, stat
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.notifications_float_text(f"✅ <b>Чат для уведомлений</b> был успешно изменён на <b>{chat_id}</b>"),
+            text=templ.notifications_float_text(f"✅ <b>Чат для уведомлений</b>: <b>{chat_id}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="notifications").pack())
         )
     except Exception as e:
@@ -293,7 +293,7 @@ async def handler_waiting_for_auto_withdrawal_interval(message: types.Message, s
         interval = message.text
         
         if not interval.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(interval) <= 1:
             raise Exception("❌ Слишком низкое значение")
         
@@ -306,7 +306,7 @@ async def handler_waiting_for_auto_withdrawal_interval(message: types.Message, s
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.withdrawal_float_text(f"✅ <b>Интервал вывода</b> был успешно изменён на <b>{interval_int}</b>"),
+            text=templ.withdrawal_float_text(f"✅ <b>Интервал вывода</b>: <b>{interval_int}</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="withdrawal").pack())
         )
     except Exception as e:
@@ -329,7 +329,7 @@ async def handler_waiting_for_sbp_bank_phone_number(message: types.Message, stat
         phone_number = message.text
         
         if not phone_number.isdigit():
-            raise Exception("❌ Вы указали некорректный номер телефона")
+            raise Exception("❌ Неверный номер телефона")
         if len(phone_number) < 4:
             raise Exception("❌ Слишком короткое значение")
         
@@ -397,7 +397,7 @@ async def handler_waiting_for_logs_max_file_size(message: types.Message, state: 
         max_size = message.text
         
         if not max_size.isdigit():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
         if int(max_size) <= 0:
             raise Exception("❌ Слишком низкое значение")
         
@@ -410,7 +410,7 @@ async def handler_waiting_for_logs_max_file_size(message: types.Message, state: 
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.logs_float_text(f"✅ <b>Максимальный размер файла логов</b> был успешно изменён на <b>{max_size_int} MB</b>"),
+            text=templ.logs_float_text(f"✅ <b>Максимальный размер файла логов</b>: <b>{max_size_int} MB</b>"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="logs").pack())
         )
     except Exception as e:
@@ -438,7 +438,7 @@ async def handler_waiting_for_new_fast_reply_text(message: types.Message, state:
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.new_fast_reply_text(f"✅ <b>Быстрый ответ</b> успешно добавлен: <blockquote>{text}</blockquote>"),
+            text=templ.new_fast_reply_text(f"✅ <b>Быстрый ответ</b> добавлен: <blockquote>{text}</blockquote>"),
             reply_markup=templ.back_kb(calls.FastRepliesPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -467,7 +467,7 @@ async def handler_waiting_for_fast_reply_text(message: types.Message, state: FSM
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.new_fast_reply_text(f"✅ <b>Текст авто-ответ</b> был успешно изменён на: <blockquote>{text}</blockquote>"),
+            text=templ.new_fast_reply_text(f"✅ <b>Текст авто-ответ</b>: <blockquote>{text}</blockquote>"),
             reply_markup=templ.back_kb(calls.FastRepliesPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -500,11 +500,11 @@ async def handler_waiting_for_module_file(message: types.Message, state: FSMCont
         installed = import_modules_from_archive(archive_path)
 
         if len(installed) == 1:
-            result = f"✅ Модуль <b>успешно импортирован</b>: <code>{file_name}</code>"
+            result = f"✅ Модуль импортирован: <code>{file_name}</code>"
         else:
             str_installed = "\n".join(f"・ <b>{name}</b>" for name in installed)
             result = (
-                f"✅ Успешно импортировано <b>{len(installed)} модулей</b> из <code>{file_name}</code>:"
+                f"✅ Импортировано <b>{len(installed)} модулей</b> из <code>{file_name}</code>:"
                 f"\n\n<blockquote>{str_installed}</blockquote>"
             )
 
@@ -513,7 +513,7 @@ async def handler_waiting_for_module_file(message: types.Message, state: FSMCont
             message=message,
             text=templ.modules_float_text(
                 f"{result}"
-                f"\n\n❗ Для подключения <b>необходима перезагрузка</b> — /restart"
+                f"\n\n❗ Для подключения: /restart"
             ),
             reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
         )
@@ -543,7 +543,7 @@ async def handler_waiting_for_module_file_wrong(message: types.Message, state: F
     await throw_float_message(
         state=state,
         message=message,
-        text=templ.modules_float_text("❌ Нужен <b>архив</b> с модулем в формате <b>.zip</b> или <b>.rar</b>"),
+        text=templ.modules_float_text("❌ Архив модуля: <b>.zip</b> / <b>.rar</b>"),
         reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
     )
 
@@ -571,9 +571,9 @@ async def handler_waiting_for_config_file(message: types.Message, state: FSMCont
                 state=state,
                 message=message,
                 text=templ.configs_float_text(
-                    "📥 Файл принят. Что делать с <b>Cookie-данными, токеном Telegram бота и ключ-паролем (API-ключ Playerok всегда сохраняется локально)</b>?"
-                    "\n\n<blockquote><b>(?)</b> Список авторизованных пользователей останется вашим в любом случае, "
-                    "чтобы вы не потеряли доступ к боту.</blockquote>"
+                    "📥 Что делать с <b>Cookie, токеном Telegram и ключ-паролем</b>?"
+                    "\n\nAPI-ключ Playerok и список авторизованных "
+                    "пользователей останутся локальными."
                 ),
                 reply_markup=templ.configs_secrets_kb()
             )

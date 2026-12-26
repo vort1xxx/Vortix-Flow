@@ -16,7 +16,7 @@ router = Router()
 def require_item_message(message_id):
     messages = sett.get("messages") or {}
     if message_id not in ITEM_MESSAGE_NAMES or message_id not in messages:
-        raise ValueError("❌ Меню устарело — откройте настройки сообщения заново")
+        raise ValueError("❌ Откройте настройки заново: меню устарело")
     return messages
 
 
@@ -48,8 +48,8 @@ async def callback_add_message_excluded(callback: types.CallbackQuery, callback_
         await throw_float_message(
             state=state, message=callback.message, callback=callback,
             text=templ.mess_page_float_text(
-                "🔗 Отправьте <b>ссылку на товар</b>, для которого не нужно отправлять это сообщение.\n\n"
-                "Можно добавить несколько ссылок — каждую с новой строки, или отправить .txt файл."
+                "🔗 <b>Ссылки на товары для исключения</b> ("
+                "по одной на строку) или .txt:"
             ),
             reply_markup=templ.back_kb(calls.MessageExcludedPagination(
                 message_id=callback_data.message_id, page=callback_data.page
@@ -82,7 +82,7 @@ async def handler_waiting_for_excluded_message_items(message: types.Message, sta
         await state.set_state(None)
         return await throw_float_message(
             state=state, message=message,
-            text=templ.mess_float_text("❌ Меню устарело — откройте настройки сообщения заново"),
+            text=templ.mess_float_text("❌ Откройте настройки заново: меню устарело"),
             reply_markup=templ.back_kb(calls.MessagesPagination(page=0).pack())
         )
     try:
@@ -94,8 +94,8 @@ async def handler_waiting_for_excluded_message_items(message: types.Message, sta
         items, dupes = split_new_items(items, excluded)
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> добавлен в исключения для этого сообщения",
-            "✅ Добавлено <b>{count}</b> товаров в исключения для этого сообщения"
+            "✅ Товар <b>{name}</b> добавлен в исключения",
+            "✅ Добавлено <b>{count}</b> товаров в исключения"
         )
         excluded.extend({"items": [item]} for item in items)
         sett.set("messages", messages)
@@ -129,7 +129,7 @@ async def handler_waiting_for_message_text(message: types.Message, state: FSMCon
             message=message,
             text=templ.mess_page_float_text(
                 f"✅ <b>Текст сообщения</b> <code>{message_id}</code> "
-                f"был успешно изменён на <blockquote>{escape_html(message.text)}</blockquote>"
+                f"изменён: <blockquote>{escape_html(message.text)}</blockquote>"
             ),
             reply_markup=templ.back_kb(calls.MessagePage(message_id=message_id).pack())
         )

@@ -93,7 +93,7 @@ async def handler_waiting_for_custom_command_answer(message: types.Message, stat
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.comm_page_float_text(f"✅ <b>Текст ответа</b> команды <code>{data['custom_command']}</code> был успешно изменён на: <blockquote>{message.text.strip()}</blockquote>"),
+            text=templ.comm_page_float_text(f"✅ <b>Текст ответа</b> команды <code>{data['custom_command']}</code>: <blockquote>{message.text.strip()}</blockquote>"),
             reply_markup=templ.back_kb(calls.CustomCommandPage(command=data["custom_command"]).pack())
         )
     except Exception as e:

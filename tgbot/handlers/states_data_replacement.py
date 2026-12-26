@@ -40,9 +40,9 @@ async def handler_waiting_for_new_data_replacement_items(message: types.Message,
             message=message,
             text=templ.new_data_replacement_float_text(
                 f"{report}"
-                f"\n\n💽 Отправьте <b>данные</b> для замены (1 строка = 1 набор данных для одного товара, "
-                f"значения разделяются двоеточием, например, \"login:password:mail\"):"
-                f"\n\n📄 Можно прислать <b>.txt файл</b>"
+                f"\n\n💽 <b>Данные для замены</b> (1 строка = 1 товар, "
+                f"формат: <code>login:password:mail</code>):"
+                f"\n\n📄 Или <b>.txt</b>"
             ),
             reply_markup=templ.back_kb(calls.DataReplacementsPagination(page=last_page).pack())
         )
@@ -142,7 +142,7 @@ async def handler_waiting_for_data_replacement_separator(message: types.Message,
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.data_replacement_float_text(f"✅ <b>Разделитель</b> был успешно изменён на: <code>{escape_html(separator)}</code>"),
+            text=templ.data_replacement_float_text(f"✅ <b>Разделитель</b>: <code>{escape_html(separator)}</code>"),
             reply_markup=templ.back_kb(calls.DataReplacementPage(index=index).pack())
         )
     except Exception as e:
@@ -172,7 +172,7 @@ async def handler_waiting_for_data_replacement_values_add(message: types.Message
             state=state,
             message=message,
             text=templ.new_data_replacement_values_float_text(
-                f"✅ <b>{len(values)} строк данных</b> успешно добавлено в замену"
+                f"✅ <b>{len(values)} строк данных</b> добавлено в замену"
             ),
             reply_markup=templ.back_kb(calls.DataReplacementValuesPagination(page=values_page).pack())
         )

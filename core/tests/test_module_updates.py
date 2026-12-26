@@ -175,6 +175,16 @@ class ModuleUpdateTests(unittest.TestCase):
         u.update_one(self.root,"other",self.api,True)
         self.fetch.assert_not_called()
 
+    def test_main_repository_aliases_not_allowed_as_module_source(self):
+        extra=self.root/"modules"/"other";extra.mkdir()
+        (extra/"__init__.py").write_text("pass")
+        marker=extra/"module_update_source.json"
+        for repo in ("vort1xxx/plun","vort1xxx/PLUN","vort1xxx/Vortix-Flow","vort1xxx/vortix-flow"):
+            with self.subTest(repo=repo):
+                marker.write_text(json.dumps({"repository":repo}))
+                self.assertIsNone(u.source_for(self.root,"other"))
+        self.assertEqual(u.source_for(self.root,self.name),"vort1xxx/plun-holdboost")
+
     def test_stopped_bot_does_not_update(self):
         self.api.active.return_value=False
         u.set_preference(self.root,self.name,"on");self.update()

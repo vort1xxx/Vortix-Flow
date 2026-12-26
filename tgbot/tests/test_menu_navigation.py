@@ -177,7 +177,7 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         session.middleware(self.nav)
         source = Path(__file__).parents[1] / "handlers/commands.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
-        names = {"handler_start", "open_holdboost", "open_shortcut"}
+        names = {"handler_start", "handler_keyboard", "open_holdboost", "open_shortcut"}
         handlers = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name in names]
         for handler in handlers:
             handler.decorator_list = []
@@ -193,6 +193,7 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         exec(compile(ast.Module(body=handlers, type_ignores=[]), str(source), "exec"), namespace)
         commands = Router()
         commands.message.register(namespace["handler_start"], Command("start"))
+        commands.message.register(namespace["handler_keyboard"], Command("keyboard"))
         commands.message.register(namespace["open_shortcut"], F.chat.type == "private",
                                   F.text.in_(navigation.MENU_SHORTCUTS))
         module = Router()
@@ -221,13 +222,20 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
             await dp.feed_update(bot, Update(update_id=1, message=start))
             module_input.assert_not_awaited()
             self.assertIsNone(await state.get_state())
-            self.assertEqual([type(req) for req in self.requests], [DeleteMessage, SendMessage, SendMessage])
-            kb = self.requests[1].reply_markup
+            self.assertEqual([type(req) for req in self.requests], [DeleteMessage, SendMessage])
+            self.assertIsInstance(self.requests[1].reply_markup, InlineKeyboardMarkup)
+            self.assertFalse(any(getattr(req, "text", "") == "Быстрые разделы" for req in self.requests))
+            # Explicit keyboard recovery still supplies both shortcut keys.
+            await state.set_state("HoldBoostSetup:msg_text")
+            event = message(19).model_copy(update={"text": "/keyboard"})
+            await dp.feed_update(bot, Update(update_id=19, message=event))
+            self.assertIsNone(await state.get_state())
+            kb = self.requests[-1].reply_markup
             self.assertIsInstance(kb, ReplyKeyboardMarkup)
             self.assertTrue(kb.is_persistent)
             self.assertEqual([key.text for key in kb.keyboard[0]],
                              [navigation.HOLDBOOST_SHORTCUT, navigation.BUMP_GROUPS_SHORTCUT])
-            self.assertIsInstance(self.requests[2].reply_markup, InlineKeyboardMarkup)
+            self.assertEqual(self.requests[-1].text, "✅ Кнопки быстрого доступа включены.")
 
             with patch.dict(sys.modules, {"core.modules": registry, "core.autobump_groups.menu": group_menu}):
                 for mid, (label, title) in enumerate(zip(kb.keyboard[0], ("HoldBoost", "Bump groups")), 20):

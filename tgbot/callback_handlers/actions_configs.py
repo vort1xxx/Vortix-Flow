@@ -103,7 +103,7 @@ async def apply_import(state: FSMContext, message: Message, user_id: int, keep_s
 
 
 async def send_export(callback: CallbackQuery, state: FSMContext, path: str):
-    caption = "❗ В файле лежат ваши <b>Cookie-данные, токен Telegram бота и ключ-пароль</b> — не пересылайте его третьим лицам"
+    caption = "❗ В файле лежат ваши <b>Cookie-данные, токен Telegram бота и ключ-пароль</b> — не пересылайте его третьим лицам. API-ключ Playerok не выгружается."
     if os.path.basename(path) == EXPORT_COMPLETE_NAME:
         caption += (
             "\n\n📦 Полный экспорт модулей, настроек и данных. "

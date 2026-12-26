@@ -1,5 +1,6 @@
 """Full export checks without Telegram or access to live bot credentials."""
 import ast
+import copy
 import asyncio
 import __future__
 import importlib.util
@@ -204,6 +205,52 @@ class ExportTests(unittest.TestCase):
             with zipfile.ZipFile(configs.export_all(42)) as archive:
                 self.assertEqual(archive.namelist(), ["bot_settings/config.json"])
                 self.assertEqual(json.loads(archive.read(file.path)), {"legacy": True})
+
+
+    def test_api_key_redacted_from_single_all_complete_and_backups(self):
+        from settings import CONFIG, restore_config
+        local = copy.deepcopy(CONFIG.default)
+        local["playerok"]["api"].update(api_key="plk_private_example", api_key_required=True, cookies="legacy")
+        path = self.write("bot_settings/config.json", json.dumps(local))
+        original = path.read_bytes()
+        cwd = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with patch.object(configs, "_all_files", return_value=[CONFIG]), \
+             patch.object(configs, "_read_file", return_value=local), \
+             patch.object(configs, "BACKUPS_DIR", str(self.root / "bot_settings/backups")):
+            single = Path(configs.export_file(42)).read_bytes()
+            for body in [single]:
+                self.assertNotIn(b"plk_private_example", body)
+                self.assertTrue(json.loads(body)["playerok"]["api"]["api_key_required"])
+            for exporter in [lambda: configs.export_all(42), lambda: configs.export_complete(42), configs.make_backup]:
+                with zipfile.ZipFile(exporter()) as archive:
+                    body = archive.read(CONFIG.path)
+                    self.assertNotIn(b"plk_private_example", body)
+                    self.assertTrue(json.loads(body)["playerok"]["api"]["api_key_required"])
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(local["playerok"]["api"]["api_key"], "plk_private_example")
+
+    def test_import_never_replaces_local_api_key_even_if_take_secrets(self):
+        from settings import CONFIG, restore_config
+        local = copy.deepcopy(CONFIG.default)
+        local["playerok"]["api"].update(api_key="plk_local", api_key_required=True, api_account_id="local-id")
+        incoming = copy.deepcopy(CONFIG.default)
+        incoming["playerok"]["api"].update(api_key="plk_incoming", api_account_id="incoming-id")
+        with patch.object(configs.sett, "get", return_value=local):
+            for keep_secrets in (False, True):
+                result = configs._prepare_json(CONFIG, json.dumps(incoming).encode(), keep_secrets)
+                self.assertEqual(result["playerok"]["api"]["api_key"], "plk_local")
+                self.assertEqual(result["playerok"]["api"]["api_account_id"], "local-id")
+                self.assertTrue(result["playerok"]["api"]["api_key_required"])
+        # Fresh target importing a redacted official-key backup cannot fall
+        # through to the old cookie.
+        fresh = copy.deepcopy(CONFIG.default)
+        incoming["playerok"]["api"].update(api_key="", api_key_required=True, cookies="old-cookie")
+        with patch.object(configs.sett, "get", return_value=fresh):
+            result = configs._prepare_json(CONFIG, json.dumps(incoming).encode(), False)
+        self.assertTrue(result["playerok"]["api"]["api_key_required"])
+        self.assertEqual(result["playerok"]["api"]["api_key"], "")
 
 
 class ExportUiTests(unittest.TestCase):

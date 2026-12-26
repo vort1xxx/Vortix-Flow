@@ -83,6 +83,24 @@ class InstallerTests(unittest.TestCase):
         result = self.run_bash('systemctl() { printf "stub:%s\\n" "$*"; }; export -f systemctl; bash "$1" start', self.controller)
         self.assertIn('stub:start playerokuniversal', result.stdout)
 
+    def test_controller_requires_key_only_after_migration(self):
+        interpreter = self.folder / "venv/bin/python"
+        interpreter.parent.mkdir(parents=True)
+        interpreter.write_text('#!/usr/bin/env bash\nexec ' + shlex.quote(Path(sys.executable).as_posix()) + ' "$@"\n', encoding='utf-8')
+        interpreter.chmod(0o755)
+        config = self.folder / 'bot_settings/config.json'
+        config.parent.mkdir()
+        data = {'playerok': {'api': {'cookies': 'legacy', 'api_key_required': True}}, 'telegram': {'api': {'token': 'test'}, 'bot': {'password': 'test'}}}
+        config.write_text(json.dumps(data), encoding='utf-8')
+        result = self.run_bash('bash "$1" start', self.controller, check=False)
+        self.assertEqual(result.returncode, 1)
+        data["playerok"]["api"]["api_key"] = "plk_dummy_test"
+        config.write_text(json.dumps(data), encoding='utf-8')
+        result = self.run_bash('systemctl() { printf "stub:%s\\n" "$*"; }; export -f systemctl; bash "$1" start', self.controller)
+        self.assertIn('stub:start playerokuniversal', result.stdout)
+        self.assertIn('  api-key)', self.controller.read_text(encoding='utf-8'))
+
+
     def test_install_enables_updates_and_preserves_existing_source(self):
         (self.folder / 'deploy.py').write_text(
             'import json\nfrom pathlib import Path\nfrom contextlib import nullcontext\n'

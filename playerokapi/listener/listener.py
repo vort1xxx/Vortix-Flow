@@ -24,6 +24,7 @@ from ..parser import (
     chat_message
 )
 from ..misc import QUERIES
+from ..official import API_WS_URL
 from .events import *
 
 
@@ -51,7 +52,7 @@ class EventListener:
         self.ws = None
         self.q = None
 
-        self.processed_msgs = deque(maxlen=300)
+        self.processed_msgs = deque(maxlen=4096 if getattr(account, "api_key", None) else 300)
         self.started_at = datetime.now(timezone.utc)
 
         self._possible_new_chat = ThreadingEvent()
@@ -240,15 +241,16 @@ class EventListener:
         return [NewMessageEvent(message, chat)]
     
     def _send_connection_init(self):
+        if getattr(self.account, "api_key", None):
+            payload = {"Authorization": f"Bearer {self.account.api_key}"}
+        else:
+            payload = {
+                "x-gql-op": "ws-subscription",
+                "x-gql-path": "/chats/[id]",
+                "x-timezone-offset": -180,
+            }
         with self._send_lock:
-            self.ws.send(json.dumps({
-                "type": "connection_init",
-                "payload": {
-                    "x-gql-op": "ws-subscription",
-                    "x-gql-path": "/chats/[id]",
-                    "x-timezone-offset": -180
-                }
-            }))
+            self.ws.send(json.dumps({"type": "connection_init", "payload": payload}))
 
     def _subscribe_chat_updated(self):
         with self._send_lock:
@@ -373,9 +375,25 @@ class EventListener:
             try: msg_data = json.loads(msg)
             except json.JSONDecodeError: return
             
-            logger.debug(f"WS -> {msg_data}")
-            
-            if msg_data["type"] == "connection_ack":
+            # Never log raw WebSocket envelopes: they may contain sensitive
+            # account data or a server-echoed key.
+            msg_type = msg_data.get("type")
+            if msg_type == "ping":
+                with self._send_lock:
+                    pong = {"type": "pong"}
+                    if "payload" in msg_data:
+                        pong["payload"] = msg_data["payload"]
+                    self.ws.send(json.dumps(pong))
+                return
+            if msg_type in ("pong", "complete", "error"):
+                if msg_type != "pong":
+                    with self._state_lock:
+                        self.chat_subscriptions.pop(msg_data.get("id"), None)
+                    if msg_type == "error":
+                        logger.warning("Playerok отклонил WebSocket-подписку; продолжается резервный опрос.")
+                return
+
+            if msg_type == "connection_ack":
                 with self._state_lock:
                     self.chat_subscriptions.clear()
                 self._subscribe_chat_updated()
@@ -385,8 +403,12 @@ class EventListener:
                     chats_snapshot = list(self.chats)
                 for chat_ in chats_snapshot:
                     self._subscribe_chat_message_created(chat_.id)
-            else:
-                payload_data = (msg_data.get("payload") or {}).get("data") or {}
+            elif msg_type == "next":
+                payload = msg_data.get("payload") or {}
+                if payload.get("errors"):
+                    logger.warning("Ошибка события Playerok WebSocket; продолжается резервный опрос.")
+                    return
+                payload_data = payload.get("data") or {}
                 
                 if "userUpdated" in payload_data:
                     unread_chats = payload_data["userUpdated"].get("unreadChatsCounter", 0)
@@ -462,6 +484,9 @@ class EventListener:
             "user-agent": self.account.user_agent
         }
 
+        key_mode = bool(getattr(self.account, "api_key", None))
+        if key_mode:
+            headers = {}
         proxy_host, proxy_port, proxy_auth = None, None, None
         
         if self.account.proxy:
@@ -494,27 +519,122 @@ class EventListener:
 
         self._start_ws_workers()
 
+        delay = 3
         while True:
             try:
                 self.ws = websocket.WebSocket(
                     sslopt={"ca_certs": self.account._tmp_cert_path}
                 )
                 self.ws.connect(
-                    url="wss://ws.playerok.com/graphql",
+                    url=API_WS_URL if key_mode else "wss://ws.playerok.com/graphql",
                     header=[f"{k}: {v}" for k, v in headers.items()],
                     subprotocols=["graphql-transport-ws"],
                     http_proxy_host=proxy_host,
                     http_proxy_port=proxy_port,
-                    http_proxy_auth=proxy_auth
+                    http_proxy_auth=proxy_auth,
+                    http_no_proxy=["localhost"] if key_mode and proxy_host else ["*"] if key_mode else None,
+                    redirect_limit=0 if key_mode else 3,
+                    timeout=45,
+                    suppress_origin=key_mode,
                 )
-                self._send_connection_init()          
+                if key_mode and (self.ws.getstatus() != 101 or self.ws.getsubprotocol() != "graphql-transport-ws"):
+                    raise websocket.WebSocketException("Playerok API WebSocket handshake rejected")
+                self._send_connection_init()
+                acknowledged = False
 
                 while True:
                     msg = self.ws.recv()
+                    if not msg:
+                        break
+                    if key_mode:
+                        try:
+                            message_type = json.loads(msg).get("type")
+                        except (ValueError, AttributeError):
+                            continue
+                        if message_type == "connection_ack":
+                            acknowledged = True
+                            delay = 3
+                            self.proccess_ws_message(msg)
+                            continue
+                        if message_type in ("ping", "pong", "error", "complete"):
+                            self.proccess_ws_message(msg)
+                            if message_type == "error" and not acknowledged:
+                                break
+                            continue
+                        if not acknowledged:
+                            continue
                     self._ws_queue.put(msg)
-            except websocket._exceptions.WebSocketException:
-                time.sleep(3)
-                pass
+            except (websocket.WebSocketException, OSError):
+                # The fallback poller stays active in key mode even if the
+                # WebSocket endpoint does not deliver events.
+                if key_mode:
+                    logger.warning("Соединение Playerok API WebSocket потеряно; обновления проверяются опросом.")
+            finally:
+                if self.ws:
+                    try:
+                        self.ws.close()
+                    except Exception:
+                        pass
+            time.sleep(delay)
+            if key_mode:
+                delay = min(60, delay * 2)
+
+    def _poll_api_messages(self, cursors):
+        """Read changed chats, then check their histories for new message IDs.
+
+        Revisit history twice to allow for delayed consistency. A timestamp
+        cutoff prevents old messages from triggering automation after restart.
+        All paths (WS, payment recovery and polling) share the same dedup.
+        """
+        for current in self.account.get_chats(count=24).chats:
+            last = current.last_message
+            if not last or not last.id or not last.created_at:
+                continue
+            last_at = self._parse_iso(last.created_at).astimezone(timezone.utc)
+            previous_id, cutoff, checks = cursors.get(current.id, (None, self.started_at, 0))
+            if last_at < self.started_at:
+                cursors[current.id] = (last.id, self.started_at, 0)
+                continue
+            changed = previous_id != last.id
+            if not changed and not checks:
+                continue
+            # If history isn't yet up to date, do not advance the cutoff.
+            remaining = 2 if changed else checks - 1
+            try:
+                history = self.account.get_chat_messages(current.id, count=24).messages
+            except Exception:
+                continue
+            by_id = {message.id: message for message in history if message.id}
+            if remaining == 0:
+                by_id.setdefault(last.id, last)
+            with self._state_lock:
+                new_chat = not any(c.id == current.id for c in self.chats)
+                if new_chat:
+                    self.chats.append(current)
+            if new_chat:
+                yield ChatInitializedEvent(current)
+            eligible = []
+            for message in by_id.values():
+                if not message.created_at:
+                    continue
+                try:
+                    ts = self._parse_iso(message.created_at).astimezone(timezone.utc)
+                except (ValueError, AttributeError):
+                    continue
+                if ts >= cutoff and ts >= self.started_at:
+                    eligible.append((ts, message))
+            for _, message in sorted(eligible, key=lambda pair: pair[0]):
+                yield from self._proccess_new_chat_message(current, message)
+            cursors[current.id] = (last.id, cutoff if remaining else max(cutoff, last_at), remaining)
+
+    def listen_polled_messages(self):
+        cursors = {}
+        while True:
+            try:
+                yield from self._poll_api_messages(cursors)
+            except Exception as exc:
+                logger.debug("Не удалось проверить сообщения Playerok API (%s)", type(exc).__name__)
+            time.sleep(10)
 
     def _should_check_review_deal(self, deal_id, delay=30, max_tries=30) -> bool:
         with self._state_lock:
@@ -710,6 +830,8 @@ class EventListener:
         if get_new_message_events:
             Thread(target=run, args=(self.listen_new_messages(),), daemon=True).start()
             Thread(target=run, args=(self.listen_new_deals(),), daemon=True).start()
+            if getattr(self.account, "api_key", None):
+                Thread(target=run, args=(self.listen_polled_messages(),), daemon=True).start()
             #Thread(target=run, args=(self.listen_deal_statuses(),), daemon=True).start()
         
         if get_new_review_events:

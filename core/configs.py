@@ -1,4 +1,5 @@
 import os
+import copy
 import re
 import json
 import time
@@ -44,6 +45,8 @@ SECRET_PATHS = [
     ("telegram", "bot", "password")
 ]
 KEEP_ALWAYS = [
+    ("playerok", "api", "api_key"),
+    ("playerok", "api", "api_account_id"),
     ("telegram", "bot", "signed_users")
 ]
 
@@ -241,6 +244,31 @@ def clear_temp_dir():
     _prune_empty_dirs(TEMP_DIR)
 
 
+def _without_api_key(file, data):
+    if file.name == "config":
+        data = copy.deepcopy(data)
+        secret, exists = _get_by_path(data, ("playerok", "api", "api_key"))
+        if secret:
+            _set_by_path(data, ("playerok", "api", "api_key_required"), True)
+        if exists:
+            _set_by_path(data, ("playerok", "api", "api_key"), "")
+    return data
+
+
+def _safe_config_bytes(source):
+    """Preserve byte-for-byte export of legacy files; redact official keys."""
+    with open(source, "rb") as stream:
+        raw = stream.read()
+    # Do not export malformed config containing a key on a read/parse failure.
+    data = json.loads(raw.decode("utf-8-sig"))
+    secret, exists = _get_by_path(data, ("playerok", "api", "api_key"))
+    if not exists or not secret:
+        return raw
+    _set_by_path(data, ("playerok", "api", "api_key"), "")
+    _set_by_path(data, ("playerok", "api", "api_key_required"), True)
+    return json.dumps(data, ensure_ascii=False, indent=4).encode("utf-8")
+
+
 def export_all(user_id: int | str, with_data: bool = False) -> str:
     """
     Выгружает все конфиги бота в архив.
@@ -266,7 +294,7 @@ def export_all(user_id: int | str, with_data: bool = False) -> str:
                 continue
             archive.writestr(
                 file.path,
-                json.dumps(data, ensure_ascii=False, indent=4)
+                json.dumps(_without_api_key(file, data), ensure_ascii=False, indent=4)
             )
     return path
 
@@ -293,7 +321,11 @@ def _export_directory(archive: zipfile.ZipFile, directory: str) -> bool:
             path = os.path.join(current, name)
             if name == ".instance.lock" or name.endswith((".pyc", ".pyo")) or os.path.islink(path):
                 continue
-            archive.write(path, os.path.relpath(path, PROJECT_DIR).replace(os.sep, "/"))
+            relative = os.path.relpath(path, PROJECT_DIR).replace(os.sep, "/")
+            if relative == "bot_settings/config.json":
+                archive.writestr(relative, _safe_config_bytes(path))
+            else:
+                archive.write(path, relative)
     return True
 
 
@@ -339,7 +371,7 @@ def export_file(user_id: int | str, name: str = "config") -> str:
         os.path.basename(file.path)
     )
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=4)
+        json.dump(_without_api_key(file, data), f, ensure_ascii=False, indent=4)
     return path
 
 
@@ -404,7 +436,10 @@ def make_backup() -> str | None:
                     continue
                 if not os.path.exists(file.path):
                     continue
-                archive.write(file.path, file.path)
+                if file.name == "config":
+                    archive.writestr(file.path, _safe_config_bytes(file.path))
+                else:
+                    archive.write(file.path, file.path)
 
         _rotate_backups()
         return path
@@ -510,10 +545,20 @@ def _keep_current_values(file: SettingsFile | DataFile, new: dict, keep_secrets:
     if keep_secrets:
         paths += SECRET_PATHS
 
+    # A redacted API-key archive cannot silently reactivate cookies. Keep
+    # official mode if either the local or incoming installation uses it.
+    api_path = ("playerok", "api", "api_key_required")
+    local_required, _ = _get_by_path(current, api_path)
+    local_key, _ = _get_by_path(current, ("playerok", "api", "api_key"))
+    incoming_required, _ = _get_by_path(new, api_path)
+    incoming_key, _ = _get_by_path(new, ("playerok", "api", "api_key"))
+    _set_by_path(new, api_path, bool(local_required or local_key or incoming_required or incoming_key))
     for path in paths:
         value, exists = _get_by_path(current, path)
         if exists:
             _set_by_path(new, path, value)
+        elif path == ("playerok", "api", "api_key"):
+            _set_by_path(new, path, "")
     return new
 
 

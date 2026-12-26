@@ -1,4 +1,4 @@
-from core.vless import effective_proxy, start_runtime, enabled as vless_enabled
+from core.vless import effective_proxy, start_runtime, stop_runtime, enabled as vless_enabled
 import os
 import json
 import glob
@@ -7,6 +7,10 @@ import pytz
 import re
 import sys
 import base64
+import copy
+from contextlib import nullcontext
+import getpass
+import warnings
 import string
 import requests
 from urllib.parse import urlparse, unquote, quote
@@ -16,6 +20,7 @@ from datetime import datetime, timedelta
 from collections import Counter
 
 from playerokapi.account import Account
+from playerokapi.official import clean_api_key
 from playerokapi.exceptions import (
     BotCheckDetectedException,
     RequestFailedError,
@@ -185,49 +190,169 @@ def is_token_valid(token: str) -> bool:
         return False
 
 
-def is_pl_account_working() -> tuple[bool, str]:
+def playerok_account_kwargs(config: dict) -> dict:
+    """Choose one mode. A configured API key must never fall back to cookies."""
+    api = config["playerok"]["api"]
+    common = dict(
+        requests_timeout=api["requests_timeout"],
+        proxy=effective_proxy(config, "playerok"),
+    )
+    if api.get("api_key") or api.get("api_key_required"):
+        if not api.get("api_key"):
+            raise UnauthorizedError()
+        return dict(common, api_key=api["api_key"])
+    return dict(common, cookies=api["cookies"], user_agent=api["user_agent"])
+
+
+def check_pl_account(config: dict):
+    """Read-only authorization check; do not expose credentials in errors."""
     try:
-        config = sett.get("config")
-        Account(
-            cookies=config["playerok"]["api"]["cookies"],
-            user_agent=config["playerok"]["api"]["user_agent"],
-            requests_timeout=config["playerok"]["api"]["requests_timeout"],
-            proxy=effective_proxy(config, "playerok")
-        ).get()
-        return True, ""
-    except BotCheckDetectedException as e:
-        logger.warning("Playerok отклонил проверку DDoS-Guard: %s", e)
-        return False, "Playerok включил проверку DDoS-Guard. Cookie __ddg5_ могла устареть или быть получена с другого IP/User-Agent. Получите свежие Cookie при подключении с того же внешнего IP, с которого сервер обращается к Playerok."
-    except UnauthorizedError as e:
-        logger.warning("Playerok не авторизовал аккаунт: %s", e)
-        return False, "Playerok не принял cookie token: он недействителен или истёк. Скопируйте свежие Cookie-данные из авторизованного аккаунта."
-    except RequestPlayerokError as e:
-        logger.warning("Playerok вернул ошибку авторизации/API: %s", e.error_message)
-        reason = (e.error_message or "Playerok отклонил GraphQL-запрос").strip()
-        return False, f"Playerok отклонил запрос: {reason}"
+        account = Account(**playerok_account_kwargs(config)).get()
+        if not account.id:
+            return None, "Playerok не вернул ID аккаунта."
+        if account.is_blocked or getattr(getattr(account, "profile", None), "is_blocked", False):
+            return None, "Аккаунт Playerok заблокирован."
+        expected = config["playerok"]["api"].get("api_account_id")
+        if expected and expected != str(account.id):
+            return None, "API-ключ принадлежит другому аккаунту; настройки сохранены."
+        return account, ""
+    except UnauthorizedError:
+        return None, "Playerok не принял авторизацию. Выпустите новый API-ключ: sudo pluniversal api-key."
+    except BotCheckDetectedException:
+        return None, "Playerok отклонил старые Cookie. Перейдите на API-ключ: sudo pluniversal api-key."
+    except RequestPlayerokError:
+        return None, "Playerok отклонил запрос GraphQL. Проверьте права и срок действия API-ключа."
     except RequestFailedError as e:
-        logger.warning("Playerok вернул HTTP %s при проверке аккаунта", e.status_code)
-        return False, f"Playerok вернул HTTP {e.status_code} при проверке аккаунта. Подробности: logs/latest.log."
-    except RequestSendingError as e:
-        logger.warning("Не удалось отправить запрос при проверке Playerok аккаунта")
-        return False, "Сервер не смог подключиться к Playerok. Проверьте интернет на сервере и прокси Playerok. Подробности: logs/latest.log."
+        if e.status_code == 401:
+            return None, "API-ключ не принят или отозван. Выпустите новый: sudo pluniversal api-key."
+        if e.status_code == 403:
+            return None, "Playerok запретил запрос. Проверьте права и состояние аккаунта."
+        if e.status_code == 429:
+            return None, "Лимит запросов Playerok; повторите позже."
+        return None, f"Playerok вернул HTTP {e.status_code} при проверке аккаунта."
+    except RequestSendingError:
+        return None, "Нет подключения к Playerok. Проверьте сеть и прокси."
     except Exception as e:
-        logger.exception("Неожиданная ошибка проверки Playerok аккаунта")
-        return False, f"Не удалось проверить подключение к Playerok ({type(e).__name__}). Подробности: logs/latest.log."
+        logger.warning("Проверка Playerok не удалась (%s)", type(e).__name__)
+        return None, "Не удалось проверить подключение к Playerok. Настройки не изменены."
+
+
+def is_pl_account_working() -> tuple[bool, str]:
+    account, reason = check_pl_account(sett.get("config"))
+    return account is not None, reason
 
 
 def is_pl_account_banned() -> bool:
+    account, reason = check_pl_account(sett.get("config"))
+    return reason == "Аккаунт Playerok заблокирован."
+
+
+def prompt_playerok_api_key(config: dict, persist=True) -> bool | dict:
+    """Validate candidate and confirm account before persisting, never echo key."""
+    if not sys.stdin.isatty():
+        raise RuntimeError("Для скрытого ввода API-ключа нужна интерактивная SSH-сессия.")
+    print("Выпустите API-ключ на https://playerok.com/api-keys (Enter — отмена).")
     try:
-        config = sett.get("config")
-        acc = Account(
-            cookies=config["playerok"]["api"]["cookies"],
-            user_agent=config["playerok"]["api"]["user_agent"],
-            requests_timeout=config["playerok"]["api"]["requests_timeout"],
-            proxy=effective_proxy(config, "playerok")
-        ).get()
-        return acc.profile.is_blocked
-    except:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = getpass.getpass("API-ключ Playerok (ввод скрыт): ").strip()
+    except (getpass.GetPassWarning, EOFError):
+        print("Скрытый ввод недоступен. Настройки не изменены.")
         return False
+    if not key:
+        print("Отменено; настройки не менялись.")
+        return False
+    try:
+        key = clean_api_key(key)
+    except ValueError:
+        print("Неверный формат API-ключа Playerok (ожидается plk_...).")
+        return False
+    candidate = copy.deepcopy(config)
+    candidate["playerok"]["api"]["api_key"] = key
+    candidate["playerok"]["api"]["api_key_required"] = True
+    account, reason = check_pl_account(candidate)
+    if not account:
+        print(reason)
+        print("Прежняя авторизация сохранена.")
+        return False
+    username = str(account.username or "").strip()
+    username = "".join(c for c in username if c.isprintable())[:100]
+    account_id = "".join(c for c in str(account.id) if c.isprintable())[:100]
+    print(f"Ключ проверен. Аккаунт: {username} (ID: {account_id}).")
+    if input("Подтвердите, что это ваш магазин [y/N]: ").strip().lower() not in ("y", "yes", "д", "да"):
+        print("Отменено; настройки не менялись.")
+        return False
+    candidate["playerok"]["api"]["api_account_id"] = str(account.id)
+    if not persist:
+        return candidate
+    # Settings.set swallows failures. Use atomic write so failures are visible.
+    set_json("bot_settings/config.json", candidate)
+    config.clear()
+    config.update(candidate)
+    print("API-ключ сохранён. Cookie больше не используются; остальные настройки сохранены.")
+    return True
+
+
+def configure_api_key(systemd=False):
+    """Validate while the old service runs; apply only after explicit confirmation."""
+    if not sys.stdin.isatty():
+        raise RuntimeError("Для скрытого ввода нужна интерактивная SSH-сессия.")
+    if systemd:
+        from deploy import deployment_lock, ROOT, SERVICE, active, healthy, run
+        lock = deployment_lock(ROOT / ".deploy")
+    else:
+        lock = nullcontext()
+
+    with lock:
+        before = sett.get("config")
+        start_runtime()
+        try:
+            candidate = prompt_playerok_api_key(before, persist=False)
+            if not candidate:
+                raise SystemExit(1)
+        finally:
+            stop_runtime()
+
+        # Never stop the bot on cancellation/rejected key. Recheck service
+        # state at the last moment, preserving a manual stop made during setup.
+        was_active = systemd and active()
+        if was_active:
+            run("systemctl", "stop", SERVICE)
+        saved = False
+        previous = None
+        try:
+            previous = sett.get("config")
+            # Preserve changes made by the running bot during verification.
+            old_api, current_api = before["playerok"]["api"], previous["playerok"]["api"]
+            auth_fields = ("api_key", "api_key_required", "api_account_id", "cookies", "proxy")
+            if any(old_api.get(k) != current_api.get(k) for k in auth_fields):
+                raise RuntimeError("Авторизация изменилась во время проверки. Повторите команду.")
+            updated = copy.deepcopy(previous)
+            new_api = candidate["playerok"]["api"]
+            for field in ("api_key", "api_key_required", "api_account_id"):
+                updated["playerok"]["api"][field] = new_api[field]
+            set_json("bot_settings/config.json", updated)
+            saved = True
+            if was_active:
+                run("systemctl", "start", SERVICE)
+                healthy()
+        except BaseException:
+            if saved:
+                try:
+                    if was_active:
+                        run("systemctl", "stop", SERVICE)
+                    set_json("bot_settings/config.json", previous)
+                except Exception:
+                    raise RuntimeError("Не удалось вернуть предыдущий конфиг. Бот остановлен, проверьте настройки.") from None
+            if was_active:
+                try:
+                    run("systemctl", "start", SERVICE)
+                    healthy()
+                except Exception:
+                    raise RuntimeError("Прежние настройки сохранены, но бот не запустился. Проверьте pluniversal log.") from None
+            raise RuntimeError("Новый ключ не применён; прежняя авторизация сохранена.") from None
+
+        print("API-ключ сохранён. Cookie больше не используются; остальные настройки сохранены.")
 
 
 def is_user_agent_valid(ua: str) -> bool:
@@ -256,12 +381,21 @@ def is_proxy_valid(proxy: str) -> bool:
     return False
 
 
-def is_proxy_working(proxy: str, test_url="https://playerok.com", timeout=30) -> bool:
+def is_proxy_working(proxy: str, test_url=None, timeout=30) -> bool:
+    if test_url is None:
+        api = sett.get("config")["playerok"]["api"]
+        test_url = "https://public-api.playerok.com/v2/graphql" if api.get("api_key") or api.get("api_key_required") else "https://playerok.com"
     proxies = {
         "http": f"http://{proxy}",
         "https": f"http://{proxy}"
     }
     try:
+        if test_url == "https://public-api.playerok.com/v2/graphql":
+            # A bare GET deliberately contains no credentials/operation.
+            # 400/401/403/405/429 prove connectivity, not authentication;
+            # actual key validation below uses a complete authenticated POST.
+            response = requests.get(test_url, proxies=proxies, timeout=timeout, allow_redirects=False)
+            return response.status_code in (200, 400, 401, 403, 405, 429)
         response = requests.get(test_url, proxies=proxies, timeout=timeout)
         return response.status_code < 404
     except Exception:
@@ -627,7 +761,7 @@ def configure_config():
     config = sett.get("config")
 
     needs_setup = (
-        not config["playerok"]["api"]["cookies"] or
+        not (config["playerok"]["api"].get("api_key") or not config["playerok"]["api"].get("api_key_required") and config["playerok"]["api"]["cookies"]) or
         not config["telegram"]["api"]["token"] or
         not config["telegram"]["bot"]["password"]
     )
@@ -641,54 +775,13 @@ def configure_config():
         )
         sys.exit(0)
 
-    while not config["playerok"]["api"]["cookies"] :
-        while not config["playerok"]["api"]["cookies"]:
-            print(
-                f"\n{Fore.LIGHTYELLOW_EX}┌────┤ Введите {Fore.YELLOW}Cookie-Данные {Fore.LIGHTYELLOW_EX}├──────────────────────┐{Fore.WHITE}"
-                f"\n\n  Авторизуйтесь в свой аккаунт на Playerok, а после скопируйте куки с помощью расширения Cookie-Editor"
-                f"\n  (ЛКМ на расширение → Export → Header String)"
-                f"\n  Cookie __ddg5_ привязана к IP и User-Agent: если копируете её с компьютера на VPS с другим IP,"
-                f"\n  используйте прокси с тем же внешним IP или получите Cookie с IP-адреса VPS."
-                f"\n\n  {Fore.LIGHTWHITE_EX}· Пример: {Fore.WHITE}__ddg3=4L7yBmrBwMwKm15X;token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-            )
-            str_cookies = input(f"  {Fore.WHITE}→ {Fore.LIGHTWHITE_EX}").strip()
-            cookies = {
-                c.split("=")[0].strip(): c.split("=")[1].strip() for c
-                in str_cookies.split(";") if c.strip() and "=" in c
-            }
-            
-            if is_cookies_valid(str_cookies) and is_token_valid(cookies["token"]):
-                config["playerok"]["api"]["cookies"] = str_cookies
-                sett.set("config", config)
-                print(f"\n{Fore.YELLOW}Cookie-данные успешно сохранены в конфиг.")
-            else:
-                print(
-                    f"\n{Fore.LIGHTRED_EX}Похоже, что вы ввели некорректные Cookie-данные. "
-                    f"Убедитесь, что они соответствует формату и попробуйте ещё раз."
-                )
-
-        while not config["playerok"]["api"]["user_agent"]:
-            print(
-                f"\n{Fore.LIGHTYELLOW_EX}┌────┤ Введите {Fore.LIGHTMAGENTA_EX}Юзер-агент {Fore.LIGHTYELLOW_EX}├──────────────────────┐{Fore.WHITE}"
-                f"\n\n  Его можно скопировать на сайте https://whatmyuseragent.com"
-                f"\n  {Fore.LIGHTWHITE_EX}Или пропустите эту настройку, нажав Enter"
-                f"\n\n  {Fore.LIGHTWHITE_EX}· Пример: {Fore.WHITE}Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36..."
-            )
-            user_agent = input(f"  {Fore.WHITE}→ {Fore.LIGHTWHITE_EX}").strip()
-            
-            if not user_agent:
-                print(f"\n{Fore.WHITE}Вы пропустили ввод Юзер-агента.")
-                break
-            if is_user_agent_valid(user_agent):
-                config["playerok"]["api"]["user_agent"] = user_agent
-                sett.set("config", config)
-                print(f"\n{Fore.YELLOW}Юзер-агент успешно сохранён в конфиг.")
-            else:
-                print(
-                    f"\n{Fore.LIGHTRED_EX}Похоже, что вы ввели некорректный Юзер-агент. "
-                    f"Убедитесь, что в нём нет русских символов и попробуйте ещё раз."
-                )
-        
+    # New installations request only a key. Legacy configurations can run
+    # unattended until the user expressly activates a validated API key.
+    api = config["playerok"]["api"]
+    wants_key = not api.get("api_key") and (
+        api.get("api_key_required") or not api.get("cookies") or sys.stdin.isatty()
+    )
+    if wants_key:
         while not vless_enabled() and not config["playerok"]["api"]["proxy"]:
             print(
                 f"\n{Fore.LIGHTYELLOW_EX}┌────┤ Введите {Fore.LIGHTBLUE_EX}HTTP прокси {Fore.LIGHTYELLOW_EX}для Playerok ├──────────────────────┐{Fore.WHITE}"
@@ -714,6 +807,11 @@ def configure_config():
                     f"\n{Fore.LIGHTRED_EX}Похоже, что вы ввели некорректный Прокси. "
                     f"Убедитесь, что он соответствует формату и попробуйте ещё раз."
                 )
+
+        if not prompt_playerok_api_key(config):
+            if api.get("api_key_required") or not api.get("cookies"):
+                raise RuntimeError("API-ключ не настроен. Повторите pluniversal setup.")
+            print("Используется прежняя Cookie-авторизация. Для перехода: sudo pluniversal api-key.")
 
     while not config["telegram"]["api"]["token"]:
         while not config["telegram"]["api"]["token"]:
@@ -818,60 +916,17 @@ def configure_config():
     
     logger.info("")
     
-    if vless_enabled():
-        if not is_proxy_working(effective_proxy(config, "playerok")):
-            raise RuntimeError("VLESS: Playerok недоступен. Настройки сохранены; проверьте ссылку через pluniversal vless.")
-    elif config["playerok"]["api"]["proxy"] and not is_proxy_working(config["playerok"]["api"]["proxy"]):
-        print(
-            f"\n{Fore.LIGHTRED_EX}Похоже, что прокси для Playerok аккаунта не работает. "
-            f"Пожалуйста, проверьте его и введите снова."
-        )
-        
-        if not sys.stdin.isatty():
-            raise RuntimeError("Подключение не подтверждено; настройки сохранены. Проверьте сеть или выполните pluniversal setup.")
-        config["playerok"]["api"]["cookies"] = ""
-        config["playerok"]["api"]["user_agent"] = ""
-        config["playerok"]["api"]["proxy"] = ""
-        sett.set("config", config)
-        
-        return configure_config()
-    elif config["playerok"]["api"]["proxy"]:
-        logger.info(f"{Fore.LIGHTYELLOW_EX}Playerok прокси успешно работает.")
-
-    is_pl_acc_working, reason = is_pl_account_working()
-    if not is_pl_acc_working:
-        reason = reason if reason else "Не удалось подключиться к вашему Playerok аккаунту. Пожалуйста, убедитесь, что у вас указаны верные cookie-данные и введите их снова."
+    # A real, authenticated read-only request verifies the chosen transport.
+    # Probing the browser site first would reject a perfectly valid v2 API key.
+    account, reason = check_pl_account(config)
+    if account is None:
         print(f"\n{Fore.LIGHTRED_EX}{reason}")
-        if vless_enabled():
-            raise RuntimeError("VLESS: Playerok не авторизован. Cookie и настройки сохранены.")
-        
-        if not sys.stdin.isatty():
-            raise RuntimeError("Подключение не подтверждено; настройки сохранены. Проверьте сеть или выполните pluniversal setup.")
-        config["playerok"]["api"]["cookies"] = ""
-        config["playerok"]["api"]["user_agent"] = ""
-        config["playerok"]["api"]["proxy"] = ""
-        sett.set("config", config)
-        
-        return configure_config()
+        raise RuntimeError("Playerok не авторизован. Настройки сохранены. Повторите pluniversal api-key или setup.")
+    if not config["playerok"]["api"].get("api_key"):
+        logger.warning("Используются устаревшие Cookie. Для перехода на официальный API: sudo pluniversal api-key.")
     else:
-        logger.info(f"{Fore.LIGHTYELLOW_EX}Playerok аккаунт успешно авторизован.")
+        logger.info("Playerok: официальный API-ключ авторизован.")
 
-    if is_pl_account_banned():
-        if vless_enabled():
-            raise RuntimeError("Аккаунт Playerok заблокирован. Настройки сохранены.")
-        print(
-            f"{Fore.LIGHTRED_EX}\nВаш Playerok аккаунт забанен! "
-            f"Увы, я не могу запустить бота на заблокированном аккаунте..."
-        )
-        
-        if not sys.stdin.isatty():
-            raise RuntimeError("Подключение не подтверждено; настройки сохранены. Проверьте сеть или выполните pluniversal setup.")
-        config["playerok"]["api"]["cookies"] = ""
-        config["playerok"]["api"]["user_agent"] = ""
-        config["playerok"]["api"]["proxy"] = ""
-        sett.set("config", config)
-        
-        return configure_config()
 
 def get_stats():
     cached_orders = data.get("cached_orders")

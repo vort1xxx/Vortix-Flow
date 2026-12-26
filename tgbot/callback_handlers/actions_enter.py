@@ -80,37 +80,17 @@ async def callback_enter_chat_answer_message(callback: CallbackQuery, state: FSM
     )
 
 
-@router.callback_query(F.data == "enter_cookies")
-async def callback_enter_cookies(callback: CallbackQuery, state: FSMContext):
-    await state.set_state(states.SettingsStates.waiting_for_cookies)
-    
-    config = sett.get("config")
-    cookies = config["playerok"]["api"]["cookies"] or "❌ Не задано"
-    
+@router.callback_query(F.data.in_({"enter_api_key", "enter_cookies", "enter_user_agent"}))
+async def callback_enter_api_key(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(None)
     await throw_float_message(
         state=state,
         message=callback.message,
         text=templ.auth_float_text(
-            f"🍪 Введите новые <b>Cookie-данные</b> вашего аккаунта:"
-            f"\n\n・ <b>Текущие:</b> <blockquote>{cookies}</blockquote>"
-        ),
-        reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
-    )
-
-
-@router.callback_query(F.data == "enter_user_agent")
-async def callback_enter_user_agent(callback: CallbackQuery, state: FSMContext):
-    await state.set_state(states.SettingsStates.waiting_for_user_agent)
-    
-    config = sett.get("config")
-    user_agent = config["playerok"]["api"]["user_agent"] or "❌ Не задано"
-    
-    await throw_float_message(
-        state=state,
-        message=callback.message,
-        text=templ.auth_float_text(
-            f"🎩 Введите новый <b>User Agent</b> вашего браузера:"
-            f"\n\n・ <b>Текущее:</b> <code>{user_agent}</code>"
+            "🔑 Выпустите ключ на https://playerok.com/api-keys. "
+            "В SSH-терминале выполните <code>sudo pluniversal api-key</code>. "
+            "Ввод скрыт; ключ проверяется перед сохранением. "
+            "Не отправляйте API-ключ или Cookie в Telegram."
         ),
         reply_markup=templ.back_kb(calls.MenuNavigation(to="auth").pack())
     )

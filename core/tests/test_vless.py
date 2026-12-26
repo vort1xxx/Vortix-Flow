@@ -91,7 +91,7 @@ class VlessTests(unittest.TestCase):
         candidate = Mock()
         with patch.object(vless, 'install_xray', return_value=Path('xray')), patch.object(vless, 'Tunnel', return_value=candidate):
             vless.set_link(self.root, LINK)
-        self.assertEqual([call.args for call in candidate.check.call_args_list], [('api.telegram.org',),('playerok.com',),('ws.playerok.com',)])
+        self.assertEqual([call.args for call in candidate.check.call_args_list], [('api.telegram.org',),('public-api.playerok.com',)])
         candidate.close.assert_called_once()
         self.assertEqual(vless.read_link(self.root), LINK)
 

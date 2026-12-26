@@ -365,7 +365,13 @@ def set_link(root, link):
     binary = install_xray(private_dir(folder(root)))
     candidate = Tunnel(folder(root), link, binary)
     try:
-        for host in ("api.telegram.org", "playerok.com", "ws.playerok.com"):
+        # Verify the active Playerok transport, not a retired browser endpoint.
+        try:
+            api = json.loads((root / "bot_settings/config.json").read_text(encoding="utf-8"))["playerok"]["api"]
+        except (OSError, ValueError, KeyError, TypeError):
+            api = {}
+        hosts = ("playerok.com", "ws.playerok.com") if api.get("cookies") and not (api.get("api_key") or api.get("api_key_required")) else ("public-api.playerok.com",)
+        for host in ("api.telegram.org", *hosts):
             candidate.check(host)
             print(f"{host}: HTTPS доступен.", flush=True)
     finally:

@@ -10,6 +10,8 @@ from logging import getLogger
 
 from settings import DATA, SettingsFile, Settings as sett, restore_config, set_json
 from data import DATA as DATA_FILES, DataFile, Data as bot_data
+from core.autobump_groups.logic import DEFAULT_CONFIG as GROUPS_DEFAULT, validate_config as validate_groups
+from core.autobump_groups.storage import LOCK as GROUPS_LOCK
 
 
 logger = getLogger("universal.configs")
@@ -28,6 +30,9 @@ EXPORT_COMPLETE_NAME = "Полный экспорт Playerok Universal.zip"
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FULL_EXPORT_DIRS = ("modules", "modules_off", "modules_clients", "bot_data", "bot_settings")
 SUPPORTED_EXTENSIONS = (".json", ".zip", ".rar")
+# Core groups have their own validating storage rather than Settings.DATA.
+GROUPS_CONFIG = SettingsFile("autobump_groups", "bot_settings/autobump_groups.json", False, GROUPS_DEFAULT)
+GROUPS_LEGACY = "modules/autobump_groups/module_settings/config.json"
 
 SECRET_PATHS = [
     ("playerok", "api", "cookies"),
@@ -44,20 +49,54 @@ KEEP_ALWAYS = [
 
 
 def _all_files(with_data: bool = True) -> list[SettingsFile | DataFile]:
-    return list(DATA) + (list(DATA_FILES) if with_data else [])
+    return list(DATA) + [GROUPS_CONFIG] + (list(DATA_FILES) if with_data else [])
 
 
 def _is_data(file: SettingsFile | DataFile) -> bool:
     return isinstance(file, DataFile)
 
 
+def _groups_source():
+    """Find source without creating defaults or following an external symlink."""
+    for relative in (GROUPS_CONFIG.path, GROUPS_LEGACY):
+        source = os.path.join(PROJECT_DIR, relative)
+        # Reject symlinks/junctions for the entire relative path.
+        current = PROJECT_DIR
+        blocked = False
+        for part in relative.split("/"):
+            current = os.path.join(current, part)
+            if os.path.islink(current) or getattr(os.path, "isjunction", lambda _: False)(current):
+                blocked = True
+                break
+        if not blocked and os.path.isfile(source):
+            return source
+    return None
+
+
+def _read_groups():
+    with GROUPS_LOCK:
+        source = _groups_source()
+        if source is None:
+            return None
+        with open(source, encoding="utf-8-sig") as file:
+            return validate_groups(json.load(file))
+
+
 def _read_file(file: SettingsFile | DataFile):
+    if file.name == GROUPS_CONFIG.name:
+        return _read_groups()
     return bot_data.get(file.name) if _is_data(file) else sett.get(file.name)
 
 
 def _write_file(file: SettingsFile | DataFile, new: dict | list):
     # пишем через set_json, а не через Settings.set / Data.set: те глотают исключения,
     # и импорт отчитался бы «применено» там, где файл на диск не лёг
+    if file.name == GROUPS_CONFIG.name:
+        with GROUPS_LOCK:
+            path = os.path.join(PROJECT_DIR, GROUPS_CONFIG.path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            set_json(path, new)
+        return
     os.makedirs(os.path.dirname(file.path), exist_ok=True)
     set_json(file.path, new)
 
@@ -80,6 +119,10 @@ def _file_by_member_name(member_name: str) -> SettingsFile | DataFile | None:
     # A full export contains module config.json/messages.json too. They must
     # never be interpreted as the main bot's files by the settings importer.
     parts = member_name.replace("\\", "/").split("/")
+    # Only the exact historical groups location is recognized; other modules'
+    # generic config.json files are never imported as the main settings.
+    if "/".join(parts[-4:]).lower() == GROUPS_LEGACY:
+        return GROUPS_CONFIG
     module_dirs = {"modules", "modules_off", "modules_clients", "module_settings", "module_data"}
     if any(part.lower() in module_dirs for part in parts[:-1]):
         return None
@@ -261,6 +304,12 @@ def export_complete(user_id: int | str) -> str:
         found = [_export_directory(archive, directory) for directory in FULL_EXPORT_DIRS]
         if not any(found):
             raise Exception("❌ Не найдены папки модулей, данных или настроек для полного экспорта")
+        # A legacy installation may not have migrated groups yet. Include the
+        # canonical config in the archive without changing the running bot.
+        if GROUPS_CONFIG.path not in archive.namelist():
+            groups = _read_groups()
+            if groups is not None:
+                archive.writestr(GROUPS_CONFIG.path, json.dumps(groups, ensure_ascii=False, indent=4))
     return path
 
 
@@ -348,6 +397,11 @@ def make_backup() -> str | None:
 
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
             for file in _all_files():
+                if file.name == GROUPS_CONFIG.name:
+                    groups = _read_groups()
+                    if groups is not None:
+                        archive.writestr(file.path, json.dumps(groups, ensure_ascii=False, indent=4))
+                    continue
                 if not os.path.exists(file.path):
                     continue
                 archive.write(file.path, file.path)
@@ -473,6 +527,13 @@ def _prepare_json(file: SettingsFile | DataFile, raw: bytes, keep_secrets: bool)
         expected = "объект" if isinstance(file.default, dict) else "список"
         raise Exception(f"содержимое должно быть {expected}")
 
+    if file.name == GROUPS_CONFIG.name:
+        # Import configuration, not permission to spend money. Keep group
+        # flags, links and schedules; seller reenables the master switch.
+        new = validate_groups(new)
+        new["enabled"] = False
+        return new
+
     # файлы данных мержить не с чем — у них нет шаблона, кладём как есть
     if isinstance(new, dict) and not _is_data(file):
         new = restore_config(new, file.default)
@@ -512,6 +573,9 @@ def import_file(path: str, keep_secrets: bool = True) -> tuple[list[str], list[t
             skipped.append((json_name, "не конфиг и не данные бота"))
             return
 
+        if file.name == GROUPS_CONFIG.name:
+            json_name = os.path.basename(GROUPS_CONFIG.path)
+
         if json_name.lower() in [name.lower() for name in applied]:
             skipped.append((json_name, "уже импортирован из этого файла"))
             return
@@ -526,6 +590,9 @@ def import_file(path: str, keep_secrets: bool = True) -> tuple[list[str], list[t
             if not backup_tried: # бэкапим один раз и только когда есть что писать
                 backup_tried = True
                 backup = make_backup()
+
+            if file.name == GROUPS_CONFIG.name and _groups_source() is not None and not backup:
+                raise Exception("не удалось создать резервную копию существующих групп")
 
             try:
                 _write_file(file, new)
@@ -554,8 +621,18 @@ def import_file(path: str, keep_secrets: bool = True) -> tuple[list[str], list[t
             members = _archive_members(archive)
             if not members:
                 raise Exception("❌ Архив пустой")
+            # A full archive can contain both the old module and the current
+            # groups configuration; prefer canonical even if legacy is first.
+            has_canonical_groups = any(
+                (f := _file_by_member_name(name)) is not None and f.name == GROUPS_CONFIG.name
+                and os.path.basename(name.replace("\\", "/")).lower() == "autobump_groups.json"
+                for name, _ in members
+            )
             for name, member_size in members:
-                handle(name, member_size, lambda n=name: _read_member(archive, n))
+                if has_canonical_groups and name.replace("\\", "/").lower().endswith(GROUPS_LEGACY):
+                    skipped.append(("autobump_groups.json", "устаревшая копия; используется основной файл"))
+                    continue
+                handle(name.replace("\\", "/"), member_size, lambda n=name: _read_member(archive, n))
 
     if not applied and not skipped:
         raise Exception("❌ В файле не нашлось ни одного конфига или файла данных бота")

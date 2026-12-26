@@ -23,7 +23,9 @@ import sys
 try:
     with open(sys.argv[1], encoding='utf-8-sig') as stream:
         config = json.load(stream)
-    values = (config['playerok']['api']['cookies'],
+    api = config['playerok']['api']
+    auth = api.get('api_key') or (api.get('cookies') if not api.get('api_key_required') else '')
+    values = (auth,
               config['telegram']['api']['token'],
               config['telegram']['bot']['password'])
     sys.exit(0 if all(isinstance(value, str) and value.strip() for value in values) else 1)
@@ -127,7 +129,9 @@ import sys
 try:
     with open(sys.argv[1], encoding='utf-8-sig') as stream:
         config = json.load(stream)
-    values = (config['playerok']['api']['cookies'],
+    api = config['playerok']['api']
+    auth = api.get('api_key') or (api.get('cookies') if not api.get('api_key_required') else '')
+    values = (auth,
               config['telegram']['api']['token'],
               config['telegram']['bot']['password'])
     sys.exit(0 if all(isinstance(value, str) and value.strip() for value in values) else 1)
@@ -177,6 +181,10 @@ configure_config()
       exit 1
     fi
     ;;
+  api-key)
+    cd -- "$BOT_DIR"
+    exec "$PYTHON" -c 'from utils import configure_api_key; configure_api_key(systemd=True)'
+    ;;
   vless)
     shift
     cd -- "$BOT_DIR"
@@ -200,6 +208,7 @@ configure_config()
   *)
     printf 'Playerok Universal — %s\n\n' "$BOT_DIR"
     printf 'pluniversal setup   — настройка бота\n'
+    printf 'pluniversal api-key — установить или заменить API-ключ Playerok (скрытый ввод)\n'
     printf 'pluniversal start   — запуск\n'
     printf 'pluniversal stop    — остановка\n'
     printf 'pluniversal restart — перезапуск\n'

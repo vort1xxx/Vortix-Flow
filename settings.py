@@ -21,6 +21,9 @@ CONFIG = SettingsFile(
     default={
         "playerok": {
             "api": {
+                "api_key": "",
+                "api_key_required": False,
+                "api_account_id": "",
                 "cookies": "",
                 "user_agent": "",
                 "proxy": "",

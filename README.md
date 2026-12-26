@@ -20,6 +20,18 @@ bash <(curl -fsSL https://raw.githubusercontent.com/vort1xxx/plun/main/bootstrap
 
 Следуйте подсказкам установщика. На Windows скачайте [релиз](https://github.com/vort1xxx/plun/releases/latest), установите Python 3.12 и запустите `install.bat`, затем `start.bat`.
 
+## Официальный API Playerok
+
+Выпустите ключ на [playerok.com/api-keys](https://playerok.com/api-keys). При новой установке бот попросит его скрыто. Для перехода со старой авторизации или замены ключа:
+
+```bash
+sudo pluniversal api-key
+```
+
+Ключ проверяется до сохранения. Настройки и данные остаются на месте. Старые Cookie работают только на существующей установке до перехода; после активации ключа возврата к Cookie нет. Если команда ещё не появилась после обновления, повторите `sudo pluniversal update` или используйте `sudo pluniversal setup`. На Windows остановите бота и выполните `python -c "from utils import configure_api_key; configure_api_key()"`.
+
+Не передавайте API-ключ в Telegram и не публикуйте конфиг. В экспортируемые настройки ключ не включается.
+
 ## Управление
 
 ```bash

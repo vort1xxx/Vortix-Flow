@@ -309,7 +309,7 @@ def refresh_controller(root):
     controller = Path("/usr/local/bin/pluniversal")
     if controller.is_symlink():
         return
-    if controller.exists() and "  vless)" in controller.read_text(encoding="utf-8"):
+    if controller.exists() and "  api-key)" in controller.read_text(encoding="utf-8"):
         return
     run("bash", "-c", 'source "$1"; write_controller', "plun-controller", root / "install.sh")
 

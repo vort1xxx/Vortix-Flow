@@ -193,7 +193,7 @@ class TelegramBot:
             try:
                 await self.bot.send_message(
                     chat_id=user_id,
-                    text="✅ Бот был <b>успешно перезагружен</b>",
+                    text="✅ Бот перезапущен",
                     reply_markup=templ.destroy_kb(),
                     parse_mode="HTML"
                 )
@@ -224,7 +224,7 @@ class TelegramBot:
         else:
             await self.bot.send_message(
                 chat_id=chat_id, 
-                text=f'{text}\n<span class="tg-spoiler">Переключите чат логов на чат с ботом, чтобы отображалось меню с действиями</span>', 
+                text=f'{text}\n<span class="tg-spoiler">Кнопки действий — в чате с ботом</span>',
                 reply_markup=None, 
                 parse_mode="HTML"
             )

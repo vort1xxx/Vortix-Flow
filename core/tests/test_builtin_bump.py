@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 bot = importlib.import_module("plbot.playerokbot")
+worker = importlib.import_module("core.autobump_groups.worker")
 
 
 class OrdinaryBumpTests(unittest.TestCase):
@@ -53,6 +54,46 @@ class OrdinaryBumpTests(unittest.TestCase):
                 self.check()
                 self.assertNotIn("listing", self.service.item_positions)
         self.service.bump_item.assert_not_called()
+
+    def holdboost_config(self, enabled=False):
+        return {
+            "bump_schedule": {"enabled": False},
+            "boost_mappings": [{"item_id":"listing", "guard_bump":False, "enabled":enabled}],
+        }
+
+    def test_builtin_position_skips_paused_binding_and_resets_previous_streak(self):
+        cfg = self.holdboost_config()
+        self.service.item_positions["listing"] = {"position": 11, "streak": 2}
+        with patch.object(worker, "holdboost_configuration", return_value=cfg):
+            self.check()
+            self.assertNotIn("listing", self.service.item_positions)
+            self.account.get_item.assert_not_called()
+            self.service.bump_item.assert_not_called()
+            cfg["boost_mappings"][0]["enabled"] = True
+            self.check()
+            self.assertEqual(self.service.item_positions["listing"]["streak"], 1)
+            self.service.bump_item.assert_not_called()
+            self.check()
+            self.service.bump_item.assert_called_once()
+
+    def test_builtin_interval_and_position_paid_gate_block_paused_binding(self):
+        cfg = self.holdboost_config()
+        with patch.object(worker, "holdboost_configuration", return_value=cfg):
+            self.assertFalse(bot.PlayerokBot.bump_item(self.service, self.item))
+        self.account.get_item.assert_not_called()
+        self.account.increase_item_priority_status.assert_not_called()
+
+    def test_builtin_paid_gate_rechecks_binding_after_quote(self):
+        cfg = self.holdboost_config(enabled=True)
+        self.item.raw_price = 100
+        def pause_at_quote(*args, **kwargs):
+            cfg["boost_mappings"][0]["enabled"] = False
+            return [SimpleNamespace(type=bot.PriorityTypes.PREMIUM, price=5, id="paid")]
+        self.account.get_item_priority_statuses.side_effect = pause_at_quote
+        with patch.object(worker, "holdboost_configuration", return_value=cfg), patch.object(bot.time, "sleep"):
+            self.assertFalse(bot.PlayerokBot.bump_item(self.service, self.item))
+        self.account.get_item_priority_statuses.assert_called_once()
+        self.account.increase_item_priority_status.assert_not_called()
 
     def test_at_threshold_does_not_bump_and_resets_streak(self):
         self.check()

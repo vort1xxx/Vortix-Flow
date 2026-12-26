@@ -71,6 +71,22 @@ class ExportTests(unittest.TestCase):
             self.assertNotIn(".deploy/config.json", archive.namelist())
             self.assertIsNone(archive.testzip())
 
+    def test_complete_export_retains_paused_holdboost_binding_and_schedule(self):
+        name = "modules/holdboost_module/module_settings/config.json"
+        config = {
+            "bump_schedule": {"enabled": True,"window_start":"19:00","window_end":"22:00"},
+            "boost_mappings": [
+                {"item_id":"paused","amount":7,"boost_months":1,"enabled":False,"guard_bump":True},
+                {"item_id":"legacy","amount":14,"boost_months":3,"guard_bump":True},
+            ],
+        }
+        original = json.dumps(config).encode()
+        source = self.write(name, original)
+        with zipfile.ZipFile(configs.export_complete(42)) as archive:
+            self.assertEqual(archive.read(name), original)
+            self.assertEqual(json.loads(archive.read(name)),config)
+        self.assertEqual(source.read_bytes(),original)
+
     def test_missing_optional_directories_and_empty_data_directory(self):
         (self.root / "bot_data").mkdir()
         with zipfile.ZipFile(configs.export_complete(42)) as archive:

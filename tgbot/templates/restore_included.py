@@ -12,7 +12,7 @@ def restore_included_text():
     included_restore_items = sett.get("auto_restore_items").get("included")
     txt = textwrap.dedent(f"""
         <b>♻️➕ Включенные</b>
-        Всего <b>{len(included_restore_items)}</b> включенных товаров:
+        Всего: <b>{len(included_restore_items)}</b>
     """)
     return txt
 

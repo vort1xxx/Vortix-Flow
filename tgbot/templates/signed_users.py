@@ -13,7 +13,7 @@ def signed_users_text():
 
     txt = textwrap.dedent(f"""
         <b>🔑 Авторизации</b>
-        Всего <b>{len(signed_users)}</b> юзеров:
+        Всего: <b>{len(signed_users)}</b>
     """)
     return txt
 

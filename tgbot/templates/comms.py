@@ -11,7 +11,7 @@ def comms_text():
     custom_commands = sett.get("custom_commands")
     txt = textwrap.dedent(f"""
         <b>❗ Команды</b>
-        Всего <b>{len(custom_commands)}</b> команд:
+        Всего: <b>{len(custom_commands)}</b>
     """)
     return txt
 

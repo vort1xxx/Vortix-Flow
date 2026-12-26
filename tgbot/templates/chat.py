@@ -54,7 +54,7 @@ def chat_text(chat: Chat, msgs: list[ChatMessage]):
                 elif msg.deal.status == ItemDealStatuses.CONFIRMED:
                     msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Покупатель подтвердил выполнение*</i></a>'
                 elif msg.deal.status == ItemDealStatuses.CONFIRMED_AUTOMATICALLY:
-                    msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Выполнение подтверждение автоматически*</i></a>'
+                    msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Выполнение подтверждено автоматически*</i></a>'
                 elif msg.deal.status == ItemDealStatuses.ROLLED_BACK:
                     msg_text = f'<a href="https://playerok.com/deal/{msg.deal.id}"><i>*Оформлен возврат*</i></a>'
             elif msg.text:
@@ -86,7 +86,7 @@ def chat_text(chat: Chat, msgs: list[ChatMessage]):
     header = f"<b>💬 {chat_name}</b>\n\n"
     while shown and len(header) + sum(map(len, shown)) > 4000:
         shown.pop(0)
-    return header + ("".join(shown) or ("Откройте чат на сайте для просмотра сообщений." if msgs else "Сообщений пока нет."))
+    return header + ("".join(shown) or ("Откройте чат на сайте." if msgs else "Нет сообщений."))
 
 
 def chat_kb(chat: Chat, last_page=0):

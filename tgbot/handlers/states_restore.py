@@ -34,8 +34,8 @@ async def handler_waiting_for_new_included_restore_items(message: types.Message,
         items, dupes = split_new_items(items, auto_restore_items["included"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно включён в восстановление",
-            "✅ Успешно включено <b>{count}</b> товаров в восстановление"
+            "✅ Товар <b>{name}</b> включён в восстановление",
+            "✅ Включено <b>{count}</b> товаров в восстановление"
         )
 
         auto_restore_items["included"].extend({"items": [item]} for item in items)
@@ -72,8 +72,8 @@ async def handler_waiting_for_new_excluded_restore_items(message: types.Message,
         items, dupes = split_new_items(items, auto_restore_items["excluded"])
         text = item_refs_report(
             items, errors + dupes,
-            "✅ Товар <b>{name}</b> успешно добавлен в исключения для восстановления",
-            "✅ Успешно добавлено <b>{count}</b> товаров в исключения для восстановления"
+            "✅ Товар <b>{name}</b> добавлен в исключения для восстановления",
+            "✅ Добавлено <b>{count}</b> товаров в исключения для восстановления"
         )
 
         auto_restore_items["excluded"].extend({"items": [item]} for item in items)

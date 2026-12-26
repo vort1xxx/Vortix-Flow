@@ -67,7 +67,7 @@ def items_text(items: list[Item], page=0):
 
     items_frmtd = items_frmtd.strip()
     if not items_frmtd:
-        items_frmtd = "Нету товаров по заданным фильтрам. Попробуйте обновить страницу"
+        items_frmtd = "Нет товаров по фильтру."
 
     txt = textwrap.dedent(f"""
         <b>🛍️ Товары</b>

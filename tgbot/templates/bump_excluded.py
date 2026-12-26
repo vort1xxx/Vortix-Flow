@@ -12,7 +12,7 @@ def bump_excluded_text():
     excluded_bump_items = sett.get("auto_bump_items").get("excluded")
     txt = textwrap.dedent(f"""
         <b>⬆️➖ Исключенные</b>
-        Всего <b>{len(excluded_bump_items)}</b> исключенных товаров:
+        Всего: <b>{len(excluded_bump_items)}</b>
     """)
     return txt
 

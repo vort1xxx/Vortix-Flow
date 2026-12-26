@@ -39,7 +39,7 @@ async def callback_fast_send_fast_reply(callback: CallbackQuery, callback_data: 
             state=state,
             message=callback.message,
             text=templ.do_action_text(
-                f"✅ Быстрое сообщение <b>успешно отправлено</b>: <blockquote>{reply_text}</blockquote>"
+                f"✅ Быстрый ответ <b>отправлен</b>: <blockquote>{reply_text}</blockquote>"
             ),
             reply_markup=templ.destroy_kb()
         )
@@ -99,9 +99,9 @@ async def callback_fast_change_deal_status(callback: CallbackQuery, callback_dat
         await asyncio.to_thread(acc.update_deal, deal_id, status)
 
         if status == ItemDealStatuses.SENT:
-            text = "✅ Сделка <b>успешно подтверждена</b>"
+            text = "✅ Сделка <b>подтверждена</b>"
         elif status == ItemDealStatuses.ROLLED_BACK:
-            text = "✅ По сделке <b>успешно оформлен возврат</b>"
+            text = "✅ <b>Возврат оформлен</b>"
 
         await throw_float_message(
             state=state,
@@ -226,7 +226,7 @@ async def callback_fast_report_deal_problem(callback: CallbackQuery, callback_da
             state=state,
             message=callback.message,
             text=templ.do_action_text(
-                f"✅ Проблема <b>успешно создана</b>"
+                f"✅ Проблема <b>создана</b>"
             ),
             reply_markup=templ.destroy_kb()
         )

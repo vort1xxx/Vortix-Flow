@@ -11,7 +11,7 @@ def mess_text():
     messages = sett.get("messages")
     txt = textwrap.dedent(f"""
         <b>💬 Сообщения</b>
-        Всего <b>{len(messages)}</b> сообщений:
+        Всего: <b>{len(messages)}</b>
     """)
     return txt
 

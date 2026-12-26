@@ -24,7 +24,7 @@ async def handler_waiting_for_page(message: types.Message, state: FSMContext):
         await state.set_state(enter["state"])
 
         if not message.text.strip().isdecimal():
-            raise Exception("❌ Вы должны ввести числовое значение")
+            raise Exception("❌ Введите число")
 
         page = max(int(message.text.strip()), 1) - 1
         if enter["total"]:

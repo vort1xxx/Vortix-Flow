@@ -12,7 +12,7 @@ def delivs_text():
     auto_deliveries = sett.get("auto_deliveries")
     txt = textwrap.dedent(f"""
         <b>🚀 Авто-выдача</b>
-        Всего <b>{len(auto_deliveries)}</b> товаров с авто-выдачей:
+        Всего: <b>{len(auto_deliveries)}</b>
     """)
     return txt
 

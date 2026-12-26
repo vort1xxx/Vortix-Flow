@@ -41,7 +41,7 @@ def withdrawal_text(card: UserBankCard = None, sbp_bank: SBPBankMember = None):
     
     txt = textwrap.dedent(f"""
         <b>💸 Авто-вывод</b>
-        <blockquote><b>(?)</b> Бот будет автоматически с указанным интервалом создавать вывод всех средств на аккаунте по указанным реквизитам.</blockquote>
+        <i>Автоматический вывод всей доступной суммы по реквизитам.</i>
 
         <b>💡 Включено:</b> {enabled}
         <b>⏰ Интервал:</b> {interval} сек.
@@ -49,8 +49,8 @@ def withdrawal_text(card: UserBankCard = None, sbp_bank: SBPBankMember = None):
 
         <b>💳 Реквизиты:</b> {details}
 
-        ⏮️ Последний раз было <b>{last_time}</b>
-        ⏭️ Следующий раз будет <b>{next_time}</b>
+        ⏮️ Последний запуск: <b>{last_time}</b>
+        ⏭️ Следующий запуск: <b>{next_time}</b>
     """)
     return txt
 

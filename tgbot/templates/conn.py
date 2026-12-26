@@ -26,10 +26,9 @@ def conn_text():
         <b>🌐 Прокси для Telegram:</b> {tg_proxy}
 
         <b>🔗 Кастомный URL Telegram API:</b> {tg_custom_api_url}
-        <blockquote><b>(?)</b> Если Telegram заблокирован, можно указать URL Cloudflare Worker-прокси (или другого reverse-proxy) вместо api.telegram.org. Изменения вступят в силу после перезагрузки бота.</blockquote>
+        <blockquote>При блокировке — URL Cloudflare Worker или reverse-proxy. Нужен перезапуск.</blockquote>
 
         <b>📶 Таймаут подключения к playerok.com:</b> {requests_timeout} сек.
-        <blockquote><b>(?)</b> Это максимальное время, за которое должен прийти ответ на запрос с сайта Playerok. Если время истекло, а ответ не пришёл — бот выдаст ошибку. Если у вас слабый интернет, указывайте значение больше.</blockquote>
     """)
     return txt
 

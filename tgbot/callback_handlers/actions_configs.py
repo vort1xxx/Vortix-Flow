@@ -78,10 +78,10 @@ async def apply_import(state: FSMContext, message: Message, user_id: int, keep_s
             report += "\n\n⚠️ <b>Бэкап прошлых конфигов создать не удалось</b> — подробности в логах"
 
         if "autobump_groups.json" in applied:
-            report += "\n\n⬆️ Группы, товары и расписание восстановлены. Общий переключатель групп выключен — включите его вручную после проверки."
+            report += "\n\n⬆️ Группы, товары и расписание восстановлены. Автоподнятие групп выключено — включите вручную после проверки."
 
         if applied:
-            report += "\n\n❗ Чтобы изменения применились полностью, <b>перезагрузите бота</b> — /restart"
+            report += "\n\n❗ <b>Перезапустите бота</b> — /restart"
 
         await throw_float_message(
             state=state,
@@ -103,11 +103,11 @@ async def apply_import(state: FSMContext, message: Message, user_id: int, keep_s
 
 
 async def send_export(callback: CallbackQuery, state: FSMContext, path: str):
-    caption = "❗ В файле лежат ваши <b>Cookie-данные, токен Telegram бота и ключ-пароль</b> — не пересылайте его третьим лицам. API-ключ Playerok не выгружается."
+    caption = "❗ Файл содержит <b>Cookie, токен Telegram и ключ-пароль</b>. Не передавайте другим. API-ключ Playerok исключён."
     if os.path.basename(path) == EXPORT_COMPLETE_NAME:
         caption += (
             "\n\n📦 Полный экспорт модулей, настроек и данных. "
-            "Для переноса остановите бота на целевом сервере и распакуйте архив в его папку."
+            "На новом сервере остановите бота и распакуйте архив в его папку."
         )
     await callback.message.answer_document(
         document=FSInputFile(path),
@@ -188,8 +188,7 @@ async def callback_make_config_backup(callback: CallbackQuery, state: FSMContext
             report = (
                 f"💾 <b>Свежий бэкап уже есть:</b>"
                 f"\n<blockquote>{escape_html(os.path.basename(backup))}</blockquote>"
-                f"\n\nНовая копия не создана — прошлая снята меньше {BACKUP_COOLDOWN} сек. назад."
-                f" Так повторные нажатия не вытесняют бэкапы, снятые перед импортом"
+                f"\n\nИспользуется копия младше {BACKUP_COOLDOWN} сек."
             )
         else:
             await notify(callback, "💾 Бэкап создан")
@@ -207,8 +206,8 @@ async def callback_make_config_backup(callback: CallbackQuery, state: FSMContext
             )
 
         report += (
-            f"\n\n<b>(?)</b> Бэкапы лежат в папке <b>{BACKUPS_DIR}</b> на этом устройстве."
-            f" Когда копий становится больше {MAX_BACKUPS}, <b>самая старая удаляется</b>"
+            f"\n\nПапка на устройстве: <b>{BACKUPS_DIR}</b>."
+            f" Лимит {MAX_BACKUPS}: <b>старейшая удаляется</b>."
         )
 
     await throw_float_message(
@@ -227,8 +226,8 @@ async def callback_send_config_file(callback: CallbackQuery, state: FSMContext):
         state=state,
         message=callback.message,
         text=templ.configs_float_text(
-            "🗂 Отправьте <b>файл конфига или данных</b> (config.json, messages.json, cached_orders.json и т.д.)"
-            " или <b>архив</b> с ними (форматы: zip, rar):"
+            "🗂 Отправьте <b>файл настроек или данных</b> (например config.json)"
+            " или <b>архив</b> (zip/rar):"
         ),
         reply_markup=templ.back_kb(calls.MenuNavigation(to="configs").pack()),
         callback=callback

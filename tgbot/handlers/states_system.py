@@ -80,7 +80,7 @@ async def handler_waiting_for_current_password(message: types.Message, state: FS
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.signed_users_float_text("🆕 Введите <b>новый ключ-пароль</b> от бота (не менее 6 и не более 64 символов):"),
+            text=templ.signed_users_float_text("🆕 <b>Новый ключ-пароль</b> (6–64 символа):"),
             reply_markup=templ.back_kb(calls.SignedUsersPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -104,7 +104,7 @@ async def handler_waiting_for_new_password(message: types.Message, state: FSMCon
         last_page = data.get("last_page", 0)
         
         if not is_password_valid(message.text):
-            raise Exception("❌ Ваш пароль не подходит. Убедитесь, что он соответствует формату и не является лёгким и попробуйте ещё раз")
+            raise Exception("❌ Пароль слишком простой или не соответствует формату. Повторите ввод.")
         
         new_passwd = message.text
         await state.update_data(new_password=new_passwd)
@@ -113,7 +113,7 @@ async def handler_waiting_for_new_password(message: types.Message, state: FSMCon
             state=state,
             message=message,
             text=templ.signed_users_float_text(
-                "✔️ Подтвердите <b>смену пароля</b> для бота:"
+                "✔️ Подтвердите <b>смену пароля</b>:"
                 f"\n\n・ <b>Старый:</b> {old_passwd}"
                 f"\n・ <b>Новый:</b> {new_passwd}"
             ),

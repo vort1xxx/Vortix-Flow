@@ -33,18 +33,16 @@ def bump_text():
 
     if bump["mode"] == "position":
         about = (
-            "<blockquote><b>(?)</b> Бот будет проверять позицию товаров в их категории, "
-            "и как только товар выпадет за указанную позицию — поднимет его, то есть, обновит его PREMIUM статус, "
-            "чтобы он снова был в топе.</blockquote>"
+            "<blockquote>Платное поднятие при выходе товара из заданной позиции.</blockquote>"
         )
         if night["enabled"]:
             params = textwrap.dedent(f"""
                 <b>📊☀️ Позиция днём:</b> {position}
                 <b>📊🌙 Позиция ночью:</b> {night_position}
                 <b>🕓 Время ночи:</b> с {night['time_from']} по {night['time_to']}
-                <blockquote><b>(?)</b> В указанный промежуток товары поднимаются по ночной позиции, в остальное время — по дневной. Промежуток может переходить через полночь, например, с 23:00 по 08:00.</blockquote>
+                <blockquote>Ночной период может переходить через полночь.</blockquote>
 
-                📍 Сейчас по вашим настройкам: <b>{now}</b>
+                📍 Сейчас: <b>{now}</b>
             """)
         else:
             params = textwrap.dedent(f"""
@@ -52,36 +50,35 @@ def bump_text():
             """).lstrip("\n")
         params += textwrap.dedent(f"""
             <b>🕒 Кулдаун:</b> {cooldown} сек.
-            <blockquote><b>(?)</b> Минимальное время между поднятиями одного и того же товара. Защищает от слива баланса, если товар постоянно выпадает из топа. Проверка позиций происходит раз в {check_interval} сек., и товар поднимается только если он вне позиции 2 проверки подряд.</blockquote>
+            <blockquote>Кулдаун между поднятиями товара. Проверка раз в {check_interval} сек.; поднятие после двух проверок вне позиции подряд.</blockquote>
         """)
         footer_iso = bump["last_check_time"]
-        footer_last_name = "Последняя проверка была"
-        footer_next_name = "Следующая проверка будет"
+        footer_last_name = "Последняя проверка:"
+        footer_next_name = "Следующая проверка:"
         next_time_dt = (
             datetime.fromisoformat(footer_iso) + timedelta(seconds=check_interval)
             if footer_iso else now_dt
         ) if bump["enabled"] else None
     else:
         about = (
-            "<blockquote><b>(?)</b> Бот будет автоматически поднимать товары по интервалу, то есть, "
-            "будет обновлять их PREMIUM статус, чтобы они снова были в топе.</blockquote>"
+            "<blockquote>Платное поднятие по расписанию.</blockquote>"
         )
         if night["enabled"]:
             params = textwrap.dedent(f"""
                 <b>⏰☀️ Интервал днём:</b> {interval} сек.
                 <b>⏰🌙 Интервал ночью:</b> {night_interval} сек.
                 <b>🕓 Время ночи:</b> с {night['time_from']} по {night['time_to']}
-                <blockquote><b>(?)</b> В указанный промежуток товары поднимаются по ночному интервалу, в остальное время — по дневному. Промежуток может переходить через полночь, например, с 23:00 по 08:00.</blockquote>
+                <blockquote>Ночной период может переходить через полночь.</blockquote>
 
-                📍 Сейчас по вашим настройкам: <b>{now}</b>
+                📍 Сейчас: <b>{now}</b>
             """)
         else:
             params = textwrap.dedent(f"""
                 <b>⏰ Интервал:</b> {interval} сек.
             """).lstrip("\n")
         footer_iso = bump["last_time"]
-        footer_last_name = "Последний раз было"
-        footer_next_name = "Следующий раз будет"
+        footer_last_name = "Последнее поднятие:"
+        footer_next_name = "Следующее поднятие:"
         next_time_dt = get_bump_next_time(config, footer_iso, now_dt) if bump["enabled"] else None
 
     last_time = datetime.fromisoformat(footer_iso).strftime("%d.%m.%Y %H:%M:%S") if footer_iso else "никогда"
@@ -101,7 +98,7 @@ def bump_text():
         <b>🌙 Ночной режим:</b> {night_enabled}
     """) + params + textwrap.dedent(f"""
         <b>📦 Поднимать:</b> {all}
-        <blockquote><b>(?)</b> Если вы выберете "Все товары", то будут подниматься все товары, кроме тех, что указаны в исключениях. Если вы выберете "Указанные товары", то будут подниматься только те товары, которые вы добавите во включенные.</blockquote>
+        <blockquote>Все — кроме исключённых. Указанные — только включённые.</blockquote>
 
         <b>➕ Включенные:</b> {included}
         <b>➖ Исключенные:</b> {excluded}

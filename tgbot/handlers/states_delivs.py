@@ -38,7 +38,7 @@ async def handler_waiting_for_new_auto_delivery_items(message: types.Message, st
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.new_deliv_float_text(f"{report}\n\n🛒 Выберите <b>тип авто-выдачи</b>:"),
+            text=templ.new_deliv_float_text(f"{report}\n\n🛒 Тип авто-выдачи:"),
             reply_markup=templ.new_deliv_piece_kb(last_page)
         )
     except Exception as e:
@@ -174,7 +174,7 @@ async def handler_waiting_for_auto_delivery_message(message: types.Message, stat
         await throw_float_message(
             state=state,
             message=message,
-            text=templ.deliv_page_float_text(f"✅ <b>Сообщение авто-выдачи</b> было успешно изменено на: <blockquote>{message.text}</blockquote>"),
+            text=templ.deliv_page_float_text(f"✅ <b>Сообщение авто-выдачи</b>: <blockquote>{message.text}</blockquote>"),
             reply_markup=templ.back_kb(calls.AutoDeliveryPage(index=index).pack())
         )
     except Exception as e:
@@ -204,7 +204,7 @@ async def handler_waiting_for_auto_delivery_goods_add(message: types.Message, st
             state=state,
             message=message,
             text=templ.new_deliv_goods_float_text(
-                f"✅ <b>{len(goods)} товаров</b> успешно добавлено в авто-выдачу"
+                f"✅ <b>{len(goods)} товаров</b> добавлено в авто-выдачу"
             ),
             reply_markup=templ.back_kb(calls.DelivGoodsPagination(page=last_page).pack())
         )

@@ -10,9 +10,7 @@ def stats_day_text():
     stats = get_stats()
     
     txt = textwrap.dedent(f"""
-        <b>📊 Статистика</b>
-        
-        <b>⏰ За последние 24 часа:</b>
+        <b>📊 Статистика · ⏰ 24 часа</b>
                           
         ・ ➕ Активных: {stats['day']['active']}
         ・ ➖ Завершённых: {stats['day']['completed']}
@@ -22,7 +20,7 @@ def stats_day_text():
         <b>💸 Заработано:</b> {stats['day']['profit']} руб.
         <b>🔥 Лучший товар:</b> {stats['day']['best']}
         
-        <i>Подсчитывается только во время использования бота</i>
+        <i>Только за время работы бота</i>
     """)
     return txt
 

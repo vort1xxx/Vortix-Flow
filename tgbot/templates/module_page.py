@@ -37,7 +37,7 @@ def module_page_text(module_uuid: UUID):
             txt += "Доступная сборка: " + escape(str(result["latest"])) + "\n"
         if result.get("message"):
             txt += escape(str(result["message"])) + "\n"
-        txt += "Изменения применяются при следующей проверке обновлятора (до 5 минут)."
+        txt += "Проверка — до 5 минут."
     return txt
 
 

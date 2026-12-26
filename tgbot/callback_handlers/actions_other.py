@@ -79,8 +79,8 @@ async def callback_delete_module_prompt(callback: CallbackQuery, state: FSMConte
     await state.update_data(delete_module_uuid=str(module_uuid), delete_module_until=time.time() + 600)
     await callback.message.answer(
         f"🗑 Удалить модуль <b>{escape(module.meta.name)}</b>?\n\n"
-        "Его папка с настройками и историей будет перенесена в modules_removed. "
-        "После удаления перезапустите бот.", parse_mode="HTML",
+        "Настройки и история перейдут в modules_removed. "
+        "Затем перезапустите бота.", parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🗑 Подтвердить удаление", callback_data=f"moddeleteok:{module_uuid}")],
             [InlineKeyboardButton(text="↩️ Отмена", callback_data=f"moddeletecancel:{module_uuid}")],
@@ -108,7 +108,7 @@ async def callback_delete_module_confirm(callback: CallbackQuery, state: FSMCont
         return await callback.answer("Некорректный ID модуля.", show_alert=True)
     data = await state.get_data()
     if data.get('delete_module_uuid') != str(module_uuid) or data.get('delete_module_until', 0) < time.time():
-        return await callback.answer("Подтверждение устарело. Откройте страницу модуля заново.", show_alert=True)
+        return await callback.answer("Подтверждение устарело. Откройте модуль заново.", show_alert=True)
     await callback.answer()
     await state.clear()
     from core.modules import delete_module
@@ -119,7 +119,7 @@ async def callback_delete_module_confirm(callback: CallbackQuery, state: FSMCont
     await callback.message.edit_reply_markup(reply_markup=None)
     await callback.message.answer(
         f"✅ Модуль удалён.\nРезервная папка: <code>{escape(destination.name)}</code>\n\n"
-        "Отправьте /restart, чтобы завершить выгрузку фоновых задач модуля.",
+        "/restart — завершить фоновые задачи модуля.",
         parse_mode="HTML", reply_markup=templ.back_kb(calls.ModulesPagination(page=0).pack())
     )
 
@@ -178,7 +178,7 @@ async def callback_change_password(callback: CallbackQuery, state: FSMContext):
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.signed_users_float_text(f"✅ Пароль <b>успешно изменён</b>"),
+        text=templ.signed_users_float_text(f"✅ Пароль <b>изменён</b>"),
         reply_markup=templ.back_kb(calls.SignedUsersPagination(page=last_page).pack()),
         callback=callback
     )
@@ -446,7 +446,7 @@ async def callback_select_sbp_bank(callback: CallbackQuery, callback_data: calls
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.withdrawal_sbp_float_text(f"📲 Введите <b>номер телефона</b>, на который нужно будет совершать вывод:"),
+        text=templ.withdrawal_sbp_float_text(f"📲 Введите <b>номер телефона для вывода</b>:"),
         reply_markup=templ.back_kb(calls.MenuNavigation(to="withdrawal").pack())
     )
 
@@ -467,8 +467,8 @@ async def callback_set_new_deliv_piece(callback: CallbackQuery, callback_data: c
             state=state,
             message=callback.message,
             text=templ.new_deliv_float_text(
-                f"📦 Отправьте <b>товары</b> для поштучной выдачи (1 строка = 1 товар):"
-                f"\n\n📄 Можно прислать <b>.txt файл</b>"
+                f"📦 Отправьте <b>товары для поштучной выдачи</b> (1 товар на строку):"
+                f"\n\n📄 Можно <b>.txt</b>."
             ),
             reply_markup=templ.back_kb(calls.AutoDeliveriesPagination(page=last_page).pack()),
             callback=callback
@@ -479,7 +479,7 @@ async def callback_set_new_deliv_piece(callback: CallbackQuery, callback_data: c
             state=state,
             message=callback.message,
             text=templ.new_deliv_float_text(
-                f"💬 Введите <b>сообщение авто-выдачи</b>, которое будет отправляться после покупки товара:"
+                f"💬 Введите <b>сообщение авто-выдачи после покупки</b>:"
             ),
             reply_markup=templ.back_kb(calls.AutoDeliveriesPagination(page=last_page).pack()),
             callback=callback
@@ -531,7 +531,7 @@ async def callback_refund_deal(callback: CallbackQuery, state: FSMContext):
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.do_action_text(f"✅ По сделке <b>https://playerok.com/deal/{deal_id}</b> был оформлен возврат"),
+        text=templ.do_action_text(f"✅ Возврат оформлен: <b>https://playerok.com/deal/{deal_id}</b>"),
         reply_markup=templ.destroy_kb(),
         reply_to=callback.message.message_id
     )
@@ -551,7 +551,7 @@ async def callback_complete_deal(callback: CallbackQuery, state: FSMContext):
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.do_action_text(f"✅ Сделка <b>https://playerok.com/deal/{deal_id}</b> была помечена вами, как выполненная"),
+        text=templ.do_action_text(f"✅ Сделка отмечена выполненной: <b>https://playerok.com/deal/{deal_id}</b>"),
         reply_markup=templ.destroy_kb(),
         reply_to=callback.message.message_id
     )
@@ -565,7 +565,7 @@ async def callback_bump_items(callback: CallbackQuery, state: FSMContext):
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.bump_float_text(f"⬆️ Идёт <b>поднятие товаров</b>, ожидайте (см. консоль)..."),
+            text=templ.bump_float_text(f"⬆️ Идёт <b>поднятие товаров</b>…"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
         )
 
@@ -576,7 +576,7 @@ async def callback_bump_items(callback: CallbackQuery, state: FSMContext):
             await throw_float_message(
                 state=state,
                 message=callback.message,
-                text=templ.bump_float_text(f"✅ Успешно поднято <b>{cnt}/{total} товаров</b>"),
+                text=templ.bump_float_text(f"✅ Поднято <b>{cnt}/{total} товаров</b>"),
                 reply_markup=templ.back_kb(calls.MenuNavigation(to="bump").pack())
             )
         else:
@@ -603,7 +603,7 @@ async def callback_request_withdrawal(callback: CallbackQuery, state: FSMContext
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.withdrawal_float_text(f"💸 Создаю <b>транзакцию на вывод средств</b>, ожидайте (см. консоль)..."),
+            text=templ.withdrawal_float_text(f"💸 Создаётся <b>транзакция на вывод</b>…"),
             reply_markup=templ.back_kb(calls.MenuNavigation(to="withdrawal").pack())
         )
 
@@ -614,7 +614,7 @@ async def callback_request_withdrawal(callback: CallbackQuery, state: FSMContext
             await throw_float_message(
                 state=state,
                 message=callback.message,
-                text=templ.withdrawal_float_text(f"✅ Успешно создана <b>транзакция на вывод {bal}₽</b>"),
+                text=templ.withdrawal_float_text(f"✅ <b>Транзакция на вывод {bal}₽</b> создана"),
                 reply_markup=templ.back_kb(calls.MenuNavigation(to="withdrawal").pack())
             )
         else:
@@ -709,7 +709,7 @@ async def callback_add_new_custom_command(callback: CallbackQuery, state: FSMCon
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.new_comm_float_text(f"✅ <b>Команда</b> <code>{command}</code> была успешно добавлена"),
+            text=templ.new_comm_float_text(f"✅ <b>Команда</b> <code>{command}</code> добавлена"),
             reply_markup=templ.back_kb(calls.CustomCommandsPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -775,7 +775,7 @@ async def callback_delete_custom_command(callback: CallbackQuery, state: FSMCont
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.comm_page_float_text(f"✅ <b>Команда</b> <code>{command}</code> была удалена"),
+            text=templ.comm_page_float_text(f"✅ <b>Команда</b> <code>{command}</code> удалена"),
             reply_markup=templ.back_kb(calls.CustomCommandsPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -823,7 +823,7 @@ async def callback_add_new_auto_delivery(callback: CallbackQuery, state: FSMCont
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.new_deliv_float_text(f"✅ <b>Авто-выдача</b> была успешно добавлена"),
+            text=templ.new_deliv_float_text(f"✅ <b>Авто-выдача</b> добавлена"),
             reply_markup=templ.back_kb(calls.AutoDeliveriesPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -891,7 +891,7 @@ async def callback_delete_auto_delivery(callback: CallbackQuery, state: FSMConte
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.deliv_page_float_text("✅ <b>Авто-выдача</b> была удалена"),
+            text=templ.deliv_page_float_text("✅ <b>Авто-выдача</b> удалена"),
             reply_markup=templ.back_kb(calls.AutoDeliveriesPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -964,7 +964,7 @@ async def callback_add_new_data_replacement(callback: CallbackQuery, state: FSMC
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.new_data_replacement_float_text(f"✅ <b>Замена данных</b> была успешно добавлена"),
+            text=templ.new_data_replacement_float_text(f"✅ <b>Замена данных</b> добавлена"),
             reply_markup=templ.back_kb(calls.DataReplacementsPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -1033,7 +1033,7 @@ async def callback_delete_data_replacement(callback: CallbackQuery, state: FSMCo
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.data_replacement_float_text("✅ <b>Замена данных</b> была удалена"),
+            text=templ.data_replacement_float_text("✅ <b>Замена данных</b> удалена"),
             reply_markup=templ.back_kb(calls.DataReplacementsPagination(page=last_page).pack())
         )
     except Exception as e:
@@ -1088,7 +1088,7 @@ async def callback_send_module_file(callback: CallbackQuery, state: FSMContext):
         state=state,
         message=callback.message,
         text=templ.modules_float_text(
-            "🗂 Отправьте <b>архив</b> с модулем/модулями (форматы: zip, rar):"
+            "🗂 Отправьте <b>архив модулей</b> (zip/rar):"
         ),
         reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
     )
@@ -1357,7 +1357,7 @@ async def callback_sel_items_filter_category(callback: CallbackQuery, state: FSM
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.items_float_text(f"📂 У игры <b>{game_name}</b> всего <b>{len(cats)} категорий</b>:"),
+        text=templ.items_float_text(f"📂 <b>{game_name}</b> — категорий: <b>{len(cats)}</b>."),
         reply_markup=templ.items_filter_categories_kb(cats),
         callback=callback
     )
@@ -1380,7 +1380,7 @@ async def callback_sel_item_pr_status(callback: CallbackQuery, state: FSMContext
         await throw_float_message(
             state=state,
             message=callback.message,
-            text=templ.item_float_text("⚡ Выберите <b>статус приоритета</b> товара:"),
+            text=templ.item_float_text("⚡ Выберите <b>приоритет товара</b>:"),
             reply_markup=templ.sel_item_pr_status_kb(item, pr_statuses)
         )
     except Exception as e:
@@ -1595,7 +1595,7 @@ async def callback_sel_reviews_filter_category(callback: CallbackQuery, state: F
     await throw_float_message(
         state=state,
         message=callback.message,
-        text=templ.reviews_float_text(f"📂 У игры <b>{game_name}</b> всего <b>{len(cats)} категорий</b>:"),
+        text=templ.reviews_float_text(f"📂 <b>{game_name}</b> — категорий: <b>{len(cats)}</b>."),
         reply_markup=templ.reviews_filter_categories_kb(cats),
         callback=callback
     )

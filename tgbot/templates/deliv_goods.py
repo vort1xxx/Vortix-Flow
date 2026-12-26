@@ -11,7 +11,7 @@ def deliv_goods_text(index=0):
     goods = sett.get("auto_deliveries")[index].get("goods", [])
     txt = textwrap.dedent(f"""
         <b>📦 Товары авто-выдачи</b>
-        Всего <b>{len(goods)}</b> товаров:
+        Всего: <b>{len(goods)}</b>
     """)
     return txt
 

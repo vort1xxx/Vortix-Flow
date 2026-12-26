@@ -59,7 +59,7 @@ def deal_text(deal: ItemDeal):
     date = dt.strftime("%d.%m %H:%M:%S")
     
     txt = textwrap.dedent(f"""
-        <b>📄📋 Страница сделки</b>
+        <b>📋 Сделка</b>
         \n<b>👤 Покупатель:</b> {username}\n<b>🏷️ Статус:</b> {status_str}
         \n<b>🛍️ Товар:</b> {item_name} <a href="{item_image}">(Изображение)</a>\n<b>💰 Цена:</b> {item_price}₽ {problem}
         \n{data_str}
@@ -135,7 +135,7 @@ def deal_kb(deal: ItemDeal, last_page=0):
 
 def deal_float_text(placeholder):        
     txt = textwrap.dedent(f"""
-        <b>📄📋 Страница сделки</b>
+        <b>📋 Сделка</b>
         \n{placeholder}
     """)
     return txt

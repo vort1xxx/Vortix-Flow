@@ -1,4 +1,4 @@
-# plun — Playerok Universal
+# Vortix Flow (plun) — Playerok Universal
 
 Telegram-бот для управления магазином на Playerok. Помогает отвечать покупателям, выдавать товары и автоматизировать рутинные действия.
 
@@ -15,10 +15,12 @@ Telegram-бот для управления магазином на Playerok. П
 На VPS с Ubuntu 24.04 и systemd:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/vort1xxx/plun/main/bootstrap.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/vort1xxx/Vortix-Flow/main/bootstrap.sh)
 ```
 
-Следуйте подсказкам установщика. На Windows скачайте [релиз](https://github.com/vort1xxx/plun/releases/latest), установите Python 3.12 и запустите `install.bat`, затем `start.bat`.
+Следуйте подсказкам установщика. На Windows скачайте [релиз](https://github.com/vort1xxx/Vortix-Flow/releases/latest), установите Python 3.12 и запустите `install.bat`, затем `start.bat`.
+
+Существующие установки продолжают обновляться по прежней Git-ссылке. Чтобы при желании перейти на новый адрес репозитория, сохраните его командой `sudo pluniversal update-setup --repo https://github.com/vort1xxx/Vortix-Flow.git --branch main`. Команды и каталог установки не меняются.
 
 ## Официальный API Playerok
 

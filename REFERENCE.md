@@ -78,7 +78,7 @@
 1. Выполните команду
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/vort1xxx/plun/main/bootstrap.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/vort1xxx/Vortix-Flow/main/bootstrap.sh)
 ```
 2. Следуйте инструкциям установщика. Он автоматически установит все необходимые для работы компоненты.
 
@@ -508,7 +508,7 @@ export default {
 - 2FA — https://github.com/vort1xxx/plun-twofa
 - Boost Prices — https://github.com/vort1xxx/plun-boost-prices-module
 
-В Telegram: **Управление модулями → нужный модуль**. Переключатель «Автообновление» включается отдельно для каждого модуля. «Проверить» покажет результат следующей проверки; «Обновить» запросит разовую установку. Используется существующий Linux/systemd-таймер автообновления plun (проверяет каждые 5 минут, примерно). Если таймер не настроен, используется `sudo pluniversal update-setup --repo https://github.com/vort1xxx/plun.git` либо ручная команда `sudo pluniversal update`. После обновления основного бота проверка модулей произойдёт при следующем запуске обновлятора.
+В Telegram: **Управление модулями → нужный модуль**. Переключатель «Автообновление» включается отдельно для каждого модуля. «Проверить» покажет результат следующей проверки; «Обновить» запросит разовую установку. Используется существующий Linux/systemd-таймер автообновления plun (проверяет каждые 5 минут, примерно). Если таймер не настроен, используется `sudo pluniversal update-setup --repo https://github.com/vort1xxx/Vortix-Flow.git` либо ручная команда `sudo pluniversal update`. После обновления основного бота проверка модулей произойдёт при следующем запуске обновлятора.
 
 Начиная с v1.22.23 основной репозиторий не содержит плагинов. При чистой установке скачайте нужные ZIP-модули отдельно:
 - [HoldBoost](https://raw.githubusercontent.com/vort1xxx/plun-holdboost/main/module.zip)

@@ -9,7 +9,7 @@ CMD="pluniversal"
 COMMAND_FILE="/usr/local/bin/${CMD}"
 PYTHON="python3.12"
 VENV_PYTHON="${BOT_DIR}/venv/bin/python"
-UPDATE_REPO="https://github.com/vort1xxx/plun.git"
+UPDATE_REPO="https://github.com/vort1xxx/Vortix-Flow.git"
 UPDATE_BRANCH="main"
 UPDATE_UNITS_DIR="/etc/systemd/system"
 

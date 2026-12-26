@@ -25,7 +25,6 @@ async def handler_start(message: types.Message, state: FSMContext):
     if message.from_user.id not in config["telegram"]["bot"]["signed_users"]:
         return await do_auth(message, state)
     await new_main_menu(state, message.bot)
-    await show_shortcut_keyboard(message)
     await throw_float_message(
         state=state,
         message=message,
@@ -33,6 +32,15 @@ async def handler_start(message: types.Message, state: FSMContext):
         reply_markup=templ.menu_kb()
     )
 
+
+@router.message(Command("keyboard"))
+async def handler_keyboard(message: types.Message, state: FSMContext):
+    """Allow explicit restoration if a Telegram client no longer shows keys."""
+    await state.set_state(None)
+    users = sett.get("config")["telegram"]["bot"]["signed_users"]
+    if not message.from_user or str(message.from_user.id) not in {str(uid) for uid in users}:
+        return await do_auth(message, state)
+    await show_shortcut_keyboard(message, "✅ Кнопки быстрого доступа включены.")
 
 
 async def open_holdboost(message, state):

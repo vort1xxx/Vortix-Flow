@@ -106,11 +106,9 @@ class PlayerokBot:
         self.recreated_items: set[str] = set()
         self.bump_lock = RLock()
 
+        from utils import playerok_account_kwargs
         self.account = self.playerok_account = Account(
-            cookies=self.config["playerok"]["api"]["cookies"],
-            user_agent=self.config["playerok"]["api"]["user_agent"],
-            proxy=effective_proxy(self.config, "playerok"),
-            requests_timeout=self.config["playerok"]["api"]["requests_timeout"]
+            **playerok_account_kwargs(self.config)
         ).get()
 
         self.__saved_chats: dict[str, Chat] = {}
@@ -219,7 +217,8 @@ class PlayerokBot:
             return
         
         error = "Не было попыток отправки"
-        for _ in range(max_attempts):
+        attempts = 1 if isinstance(getattr(self.account, "api_key", None), str) and self.account.api_key else max_attempts
+        for _ in range(attempts):
             try:
                 read_chat_enabled = self.config["playerok"]["read_chat"]
                 
@@ -239,7 +238,7 @@ class PlayerokBot:
                 if code:
                     error += f" ({code})"
         logger.error("Ошибка при отправке сообщения в чат %s после %s попыток: %s",
-                     chat_id, max_attempts, error)
+                     chat_id, attempts, error)
 
     def _serealize_item(self, item: ItemProfile) -> dict:
         return {
@@ -637,7 +636,8 @@ class PlayerokBot:
         except RequestPlayerokError as e:
             # если приоритет товара определился неверно, playerok не даст выставить его бесплатно
             if (
-                pr_status.type is PriorityTypes.PREMIUM
+                (isinstance(getattr(self.account, "api_key", None), str) and self.account.api_key)
+                or pr_status.type is PriorityTypes.PREMIUM
                 or not prem_status
                 or not self.config["playerok"]["auto_restore_items"]["premium"]
             ):

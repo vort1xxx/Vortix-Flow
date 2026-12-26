@@ -4,6 +4,7 @@ import time
 from decimal import Decimal, InvalidOperation
 from threading import Event, Lock, Thread
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import requests
 
@@ -32,6 +33,7 @@ HOLDBOOST_RESULTS = {
     "hb_low_stock": "на HoldBoost недостаточно бустов на нужный срок",
     "hb_low_balance": "на API-балансе HoldBoost не хватает на закупку",
     "hb_bad_lot": "проверьте количество и срок в привязке HoldBoost",
+    "hb_disabled": "привязка HoldBoost отключена",
     "raised": "товар поднят",
     "position_ok": "позиция подходит",
     "unknown_position": "позиция в API Playerok неизвестна",
@@ -123,8 +125,33 @@ def holdboost_selected(config):
     return selected
 
 
+def holdboost_disabled_items(config):
+    """Missing enabled remains backwards-compatible; only strict True is active.
+
+    If an item has both an active and a paused legacy/duplicate row, the
+    paused row wins: an ambiguous binding must not spend money automatically.
+    """
+    mappings = config.get("boost_mappings") if isinstance(config, dict) else None
+    if not isinstance(mappings, list):
+        return set()
+    return {
+        str(row["item_id"]) for row in mappings
+        if isinstance(row, dict) and row.get("item_id")
+        and row.get("enabled", True) is not True
+    }
+
+
+def holdboost_binding_disabled(item_id):
+    return str(item_id) in holdboost_disabled_items(holdboost_configuration())
+
+
 def holdboost_claims_item(item_id):
-    return str(item_id) in holdboost_selected(holdboost_configuration())
+    config = holdboost_configuration()
+    item_id = str(item_id)
+    # A pause applies even if the dedicated schedule is off or this lot was
+    # never selected for it. Filtering it from only the dedicated group would
+    # allow an old ordinary group or builtin autoup to resume charging.
+    return item_id in holdboost_disabled_items(config) or item_id in holdboost_selected(config)
 
 
 def holdboost_module_enabled():
@@ -137,7 +164,11 @@ def holdboost_module_enabled():
 
 def holdboost_auto_group():
     config = holdboost_configuration()
-    selected = holdboost_selected(config)
+    disabled = holdboost_disabled_items(config)
+    selected = {
+        item_id: row for item_id, row in holdboost_selected(config).items()
+        if item_id not in disabled
+    }
     if not selected or not holdboost_module_enabled():
         return None
     schedule = {**HOLDBOOST_DEFAULT_SCHEDULE, **config["bump_schedule"]}
@@ -164,19 +195,24 @@ def holdboost_auto_group():
 
 
 def holdboost_bump_status(item_id):
+    disabled = holdboost_binding_disabled(item_id)
     try:
         path = storage_module.ROOT / "bot_data" / "autobump_groups" / "state.json"
         with LOCK, path.open(encoding="utf-8-sig") as file:
             item = json.load(file)["items"].get(str(item_id), {})
         if not isinstance(item, dict):
-            return None
+            item = {}
     except (ValueError, OSError, TypeError, KeyError, AttributeError):
-        return None
+        item = {}
+    # Do not hide an earlier ambiguous paid attempt when the seller pauses
+    # the binding; that charge still requires reconciliation.
+    if item.get("uncertain") and (disabled or item.get("group_id") == HOLDBOOST_GROUP_ID):
+        return HOLDBOOST_RESULTS["uncertain"]
+    if disabled:
+        return HOLDBOOST_RESULTS["hb_disabled"]
     if item.get("group_id") != HOLDBOOST_GROUP_ID:
         return None
     result = item.get("result")
-    if item.get("uncertain"):
-        return HOLDBOOST_RESULTS["uncertain"]
     return item.get("holdboost_detail") or HOLDBOOST_RESULTS.get(result)
 
 
@@ -285,6 +321,8 @@ def process_item(account, group, row, now=None, manual=False, planned=None):
     if window is None and not manual:
         return
     item_id = row["id"]
+    if not manual and holdboost_binding_disabled(item_id):
+        return
     signature = ''
     if window:
         common = {key: group[key] for key in ("window_start", "window_end")}
@@ -338,6 +376,9 @@ def process_item(account, group, row, now=None, manual=False, planned=None):
         record(item_id, result="no_priority", position=position)
         return
     time.sleep(1)
+    if not manual and holdboost_binding_disabled(item_id):
+        record(item_id, result="hb_disabled", error="", holdboost_detail=None)
+        return
     # This gate only covers scheduled raises, and runs before any paid request.
     reservation = None
     if group["id"] == HOLDBOOST_GROUP_ID and not manual:
@@ -352,6 +393,9 @@ def process_item(account, group, row, now=None, manual=False, planned=None):
             record(item_id, result=reason, error="")
             return
     with LOCK:
+        if not manual and holdboost_binding_disabled(item_id):
+            record(item_id, result="hb_disabled", error="", holdboost_detail=None)
+            return
         current = group_current(group["id"], item_id, manual)
         if current is None or current != group:
             record(item_id, result="settings_changed")
@@ -359,11 +403,39 @@ def process_item(account, group, row, now=None, manual=False, planned=None):
         if not manual and active_window(clock(), group) != window:
             record(item_id, result="outside_window", position=position)
             return
-        record(item_id, uncertain=True, result="attempting", attempted_at=clock(), quoted_price=str(status.price), position=position)
+        # Do not replace an older unresolved payment marker, even if it
+        # appeared while this checker was reading the remote quote.
+        if get_state()["items"].get(item_id, {}).get("uncertain"):
+            return
+        attempt_id = uuid4().hex
+        record(item_id, uncertain=True, result="attempting", attempt_id=attempt_id,
+               attempted_at=clock(), quoted_price=str(status.price), position=position)
+    reservation_before = {}
     if reservation:
         field, amount, cost = reservation
+        reservation_before = {key: (key in planned, planned.get(key)) for key in ("funds", field)}
         planned["funds"] = planned.get("funds", Decimal(0)) + cost
         planned[field] = planned.get(field, 0) + amount
+    # The durable marker write above can take time. A pause may have
+    # committed during that write; re-read immediately before sending.
+    # This is the last local check, not a way to cancel a sent request.
+    if not manual and holdboost_binding_disabled(item_id):
+        for key, (existed, value) in reservation_before.items():
+            if existed:
+                planned[key] = value
+            else:
+                planned.pop(key, None)
+        with LOCK:
+            state = get_state()
+            marker = state["items"].get(item_id, {})
+            if (marker.get("attempt_id") == attempt_id
+                    and marker.get("uncertain") is True
+                    and marker.get("result") == "attempting"):
+                marker.update(uncertain=False, result="hb_disabled", error="", holdboost_detail=None)
+                for key in ("attempt_id", "attempted_at", "quoted_price"):
+                    marker.pop(key, None)
+                save_state(state)
+        return
     try:
         account.increase_item_priority_status(item_id, status.id)
     except Exception as exc:

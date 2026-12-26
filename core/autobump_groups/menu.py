@@ -24,7 +24,7 @@ from .logic import (
     item_sequence, LOCAL_TZ, WEEKDAY_KEYS, WEEKDAYS, next_check, parse_window, parse_period, period_label, window_for_day,
 )
 from .storage import LOCK, get_config, get_state, save_config, save_state
-from .worker import builtin_enabled, runtime_status, raise_group
+from .worker import builtin_enabled, runtime_status, raise_group, holdboost_configuration, holdboost_disabled_items
 
 router = Router()
 logger = logging.getLogger("bumpgroups")
@@ -520,6 +520,7 @@ RESULTS = {"default_priority": "обычный приоритет — пропу
            "holdboost_balance": "баланс HoldBoost для API ниже 100 ₽",
            "holdboost_stock": "на HoldBoost меньше 20 бустов хотя бы на один срок",
            "holdboost_unavailable": "не удалось проверить HoldBoost",
+           "hb_disabled": "привязка HoldBoost отключена",
            "settings_changed": "настройки изменились", "check_error": "ошибка проверки"}
 
 
@@ -617,6 +618,7 @@ async def show_items(message, gid, page, note=""):
     state = get_state()["items"]
     now = time.time()
     display_items = group["items"]
+    paused = holdboost_disabled_items(holdboost_configuration())
     lines, rows = ["📦 <b>Товары группы</b>"], []
     if note:
         lines.append(escape(note))
@@ -642,6 +644,10 @@ async def show_items(message, gid, page, note=""):
             label = "позиция по API (sequence)"
             if info.get("result") in (None, "position_ok", "unknown_position", "checking", "scheduled"):
                 result = "проверено без поднятия" if position is not None else "место не подтверждено"
+        if row["id"] in paused:
+            if not info.get("uncertain"):
+                result = RESULTS["hb_disabled"]
+            when = "на паузе: привязка HoldBoost отключена"
         lines.append(f"\n{index}. <b>{escape(row['name'][:100])}</b>\n{escape(result)}; {label}: {position or '—'}\nСледующая проверка: {when}")
         rows.append(b(f"🗑 Убрать товар {index}", f"remove:{gid}:{item_token(row)}"))
         if info.get("uncertain"):

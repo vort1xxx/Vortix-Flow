@@ -66,6 +66,7 @@ class Module:
 
 loaded_modules: list[Module] = []
 _delete_lock = Lock()
+_import_lock = Lock()
 _project_root = Path(__file__).resolve().parent.parent
 
 
@@ -513,9 +514,10 @@ def import_modules_from_archive(path: str) -> list[str]:
             )
 
         installed = []
-        for root in roots:
-            name = _safe_module_name(path if root == stage else root)
-            installed.append(_install_module(root, name))
+        with _import_lock:
+            for root in roots:
+                name = _safe_module_name(path if root == stage else root)
+                installed.append(_install_module(root, name))
         return installed
     finally:
         _rmtree(stage)

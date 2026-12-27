@@ -1080,6 +1080,8 @@ async def callback_delete_data_replacement_value(callback: CallbackQuery, callba
 
 @router.callback_query(F.data == "send_module_file")
 async def callback_send_module_file(callback: CallbackQuery, state: FSMContext):
+    if not _module_delete_authorized(callback) or callback.message.chat.type != "private":
+        return await callback.answer("Сначала авторизуйтесь в личном чате.", show_alert=True)
     data = await state.get_data()
     last_page = data.get("last_page", 0)
     
@@ -1088,7 +1090,8 @@ async def callback_send_module_file(callback: CallbackQuery, state: FSMContext):
         state=state,
         message=callback.message,
         text=templ.modules_float_text(
-            "🗂 Отправьте <b>архив модулей</b> (zip/rar):"
+            "🗂 Отправьте ZIP/RAR или до 10 ссылок на репозитории GitHub, по одной на строку.\n\n"
+            "⚠️ Только доверенные модули: их код запускается после /restart."
         ),
         reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
     )

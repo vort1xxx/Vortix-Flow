@@ -479,8 +479,52 @@ async def handler_waiting_for_fast_reply_text(message: types.Message, state: FSM
         )
 
 
+def _module_import_authorized(message):
+    config = sett.get("config") or {}
+    users = config.get("telegram", {}).get("bot", {}).get("signed_users", [])
+    return (message.chat.type == "private" and message.from_user is not None
+            and str(message.from_user.id) in {str(user) for user in users})
+
+
+@router.message(states.SettingsStates.waiting_for_module_file, F.text)
+async def handler_waiting_for_module_links(message: types.Message, state: FSMContext):
+    from core.github_modules import install_links, GitHubInstallError
+    if not _module_import_authorized(message):
+        await state.set_state(None)
+        return
+    data = await state.get_data()
+    last_page = data.get("last_page", 0)
+    await state.set_state(None)
+    try:
+        results = await asyncio.to_thread(install_links, message.text)
+        lines = []
+        for result in results:
+            label = escape(result.repository)
+            if result.installed:
+                names = ", ".join(escape(name) for name in result.installed)
+                # Keep the Telegram output bounded even for multi-module archives.
+                lines.append(f"✅ {label}: {names[:180]}")
+            else:
+                lines.append(f"❌ {label}: {escape(result.error)}")
+        text = "\n".join(lines)
+        if any(result.installed for result in results):
+            text += "\n\n❗ Для подключения: /restart"
+    except GitHubInstallError as exc:
+        text = f"❌ {escape(str(exc))}"
+    except Exception:
+        logger.exception("Ошибка установки модулей по ссылке GitHub")
+        text = "❌ Не удалось завершить установку. Проверьте раздел модулей и журнал."
+    await throw_float_message(
+        state=state, message=message, text=templ.modules_float_text(text),
+        reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
+    )
+
+
 @router.message(states.SettingsStates.waiting_for_module_file, F.document)
 async def handler_waiting_for_module_file(message: types.Message, state: FSMContext, bot: Bot):
+    if not _module_import_authorized(message):
+        await state.set_state(None)
+        return
     user_id = message.from_user.id
     data = await state.get_data()
     last_page = data.get("last_page", 0)
@@ -497,7 +541,7 @@ async def handler_waiting_for_module_file(message: types.Message, state: FSMCont
         archive_path = os.path.join(prepare_module_import_dir(user_id), file_name)
         await bot.download(message.document, destination=archive_path)
 
-        installed = import_modules_from_archive(archive_path)
+        installed = await asyncio.to_thread(import_modules_from_archive, archive_path)
 
         if len(installed) == 1:
             result = f"✅ Модуль импортирован: <code>{file_name}</code>"
@@ -537,13 +581,16 @@ async def handler_waiting_for_module_file(message: types.Message, state: FSMCont
 
 @router.message(states.SettingsStates.waiting_for_module_file)
 async def handler_waiting_for_module_file_wrong(message: types.Message, state: FSMContext):
+    if not _module_import_authorized(message):
+        await state.set_state(None)
+        return
     data = await state.get_data()
     last_page = data.get("last_page", 0)
 
     await throw_float_message(
         state=state,
         message=message,
-        text=templ.modules_float_text("❌ Архив модуля: <b>.zip</b> / <b>.rar</b>"),
+        text=templ.modules_float_text("❌ Отправьте ZIP/RAR или ссылки на репозитории GitHub."),
         reply_markup=templ.back_kb(calls.ModulesPagination(page=last_page).pack())
     )
 

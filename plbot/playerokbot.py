@@ -72,6 +72,10 @@ from .notification_filter import BuyerNotificationFilter, is_bang_command
 
 logger = getLogger("universal.playerok")
 
+# KoSell only issues provider access to the paid buyer; do not retain credentials in logs.
+KOSELL_CHAT_REDACTION = True
+_KOSELL_PRIVATE_PREFIXES = ("KoSell: защищённая выдача\n", "KoSell: защищённый код\n")
+
 
 def get_playerok_bot() -> PlayerokBot | None:
     if hasattr(PlayerokBot, "instance"):
@@ -949,8 +953,11 @@ class PlayerokBot:
         longest_line_len = 0
         text = ""
         
-        if message.text: 
-            text = message.text
+        if message.text:
+            if message.user.id == plbot.account.id and message.text.startswith(_KOSELL_PRIVATE_PREFIXES):
+                text = "KoSell: [данные скрыты]"
+            else:
+                text = message.text
         if message.images: 
             text = f"{Fore.LIGHTMAGENTA_EX}*Изображения ({len(message.images)})*" + ((f" {Fore.WHITE}" + text) if text else "")
         
